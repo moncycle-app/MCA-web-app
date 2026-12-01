@@ -34,16 +34,35 @@ jQuery has been removed from the project (no dependency, no `<script>`, no `src/
 - **`store.js` is the local copy** (localStorage, in the API's own JSON): `data_day_YYYY-MM-DD`, `data_account` (the account of
   `GET /api/v3/account` plus the lists of cycles and pauses of the sync plus `newsUrl` of `server_info`), `data_account_etag`,
   `data_descriptions`, `data_pending` (the queue of unsent days), `data_pending_descriptions` (descriptions made here that the server
-  has not created), `data_last_sync`, `data_version`. It runs the sync (`GET /api/v3/server_info` once for the version, `GET /api/v3/account`
+  has not created), `data_conflicts` (the days to check, below), `data_revisions` (the revision of a cleared day, which the copy does not
+  keep), `data_last_sync`, `data_version`. It runs the sync (`GET /api/v3/server_info` once for the version, `GET /api/v3/account`
   with its ETag, then `GET /api/v3/timeline_sync?since=`, one answer, not paged), the queue and its retries, and the end of the session
   (a 401 `unauthorized` empties all of localStorage through `moncycle_store.clear_storage()`, the one place that empties it; the
   sign-in, sign-up and settings pages call it too).
-  - A day refused as late (409 `stale_write`) is dropped from the queue and downloaded again, like any refusal.
+  - **Revisions.** Every day of the copy keeps the `revision` the server gave it (`timeline_sync`, `GET /day/{date}`, the answer of a
+    `POST`, the `ETag` of the `204` of a `DELETE`; `0` for a date with no row). A queued change (`data_pending`) holds the `base` it was
+    built on: the revision of the day when the day form opened on it (`begin_edit` / `end_edit`), else the copy's when the change was
+    queued; a day written again before it is sent keeps its first base, and a write answered meanwhile moves the base of the newer one.
+    It is sent as `If-Match: "<base>"` on `POST` and `DELETE /day/{date}`. The answer of a write replaces the day in the copy (the stored
+    form: cleaned texts, lower-cased labels, new revision). The days are sent a few at a time (`flush_concurrency`), the descriptions first.
+  - **412 `revision_mismatch`: never a refusal, never a side picked for the user.** The day leaves the queue for `data_conflicts`
+    (`{date, local: the change, server: details.current}`) and the copy keeps the user's version; the rest of the queue goes on. The one
+    automatic case: the two days hold the same thing once stored (`same_day` of `js/model/day.js`, texts through `js/model/text.js`,
+    the twin of the server's cleaning; label lists as sets): the server's day is taken. A sync that brings a day to check updates its
+    server side only; a change made on such a day replaces its local side, unsent. `keep_mine(dates)` queues the change again with
+    `base` = the server's revision (another 412 updates the conflict: no automatic retry), `keep_server(dates)` drops it and takes the
+    server's day. The timeline links to `screens/conflicts/` ("N days to check"), which groups the days (cycle, else month), draws only
+    the open group a page at a time, and asks one confirmation for a choice on many days.
+  - An entry queued before revisions (schema 9: no `base`) is sent without `If-Match`; a day it writes refused as late (409
+    `stale_write`) is dropped from the queue and downloaded again, like any refusal (a 400 on `freeOther` too). With `If-Match` there is no 409.
+  - Labels: `freeOther` only ever carries names of existing labels of type `undefined` (`to_day_fields`, the copy's days); a new label is
+    a `sensation` or an `observation` (`queue_description` refuses anything else), and a rename of an `undefined` label sends no type.
   - A description made in the day form is shown at once from `moncycle_store.all_descriptions()` (the server's list plus the unsent
     ones, which have no id); a chip stands for a description by its **name**, which is what a day carries it by.
-  - It holds no text and draws nothing: `screens/timeline/timeline.js` (the timeline) listens to its events (`changed`, `status`, `sent`, `failed`).
+  - It holds no text and draws nothing: `screens/timeline/timeline.js` (the timeline) listens to its events (`changed`, `status`, `sent`, `failed`, `conflicts`).
     `settings.js` only loads it, so that a 401 ends the session there too, and asks for a sync after a change.
-  - Bump `moncycle_store.schema` when what is stored changes shape: copies of another schema are dropped. An update of the app
+  - Bump `moncycle_store.schema` when what is stored changes shape: copies of another schema are dropped (the queues and the
+    conflicts are kept when the older shape can still be sent: schemas 8 and 9 today). An update of the app
     (`moncycle_store.schema`, or the `appVersion` of `server_info`, changes) drops the copy and reloads the page. Neither a build nor a
     commit is in `server_info`: a server update that keeps `APP_VERSION` does not reach a page that is open.
   - Exports are fetched and saved as a blob (`moncycle_store.download()`): the API answers its errors in JSON.

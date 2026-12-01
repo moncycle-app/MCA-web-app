@@ -18,12 +18,13 @@
 import { fc_score_from_api, fc_score_to_codified } from "./fc_notation.js";
 import { of_day, to_day_fields } from "./descriptions.js";
 import { to_celsius } from "./temperature.js";
+import { clean_label, clean_text } from "./text.js";
 
 // the fields of a FertilityCare note that hold one code or null ("0" is a code); with them, codifiedBleedingBrown (boolean) and codifiedMucusObservation (list)
 const codified_code_fields = ["codifiedBleedingObservation", "codifiedMucusSensation", "codifiedNumberObservations", "codifiedPainObservations"];
 export const codified_fields = [...codified_code_fields, "codifiedBleedingBrown", "codifiedMucusObservation"];
-// the content a Day holds, as opposed to where it stands in its cycle and when it was written
-export const day_meta = ["date", "cycleStartDate", "cycleDay", "lastWriteClientUtc", "lastWriteDb"];
+// the content a Day holds, as opposed to where it stands in its cycle, when it was written and which version of it this is
+export const day_meta = ["date", "cycleStartDate", "cycleDay", "lastWriteClientUtc", "lastWriteDb", "revision"];
 
 export const arrow_from_api = {"Up":"↑","Down":"↓","Right":"→"};
 export const arrow_to_api = {"↑":"Up","↓":"Down","→":"Right"};
@@ -40,7 +41,7 @@ export function blank_day(date) {
 		stampColor : null, stampBaby : false, isPeak : false, counterStart : null, sexUnion : false, observationPaused : false,
 		freeMucusSensation : [], freeMucusObservation : [], freeOther : [], temperature : null, temperatureTime : null, codifiedArrow : null,
 		codifiedBleedingBrown : false, codifiedMucusObservation : [],
-		comment : "", lastWriteClientUtc : null, lastWriteDb : null,
+		comment : "", lastWriteClientUtc : null, lastWriteDb : null, revision : 0,
 	};
 	codified_code_fields.forEach(field => { day[field] = null; });
 	return day;
@@ -74,9 +75,43 @@ export function day_from_body(body, previous) {
 		comment : body.comment || "",
 		lastWriteClientUtc : body.lastWriteClientUtc ? body.lastWriteClientUtc.replace(" ", "T").replace(/Z?$/, "Z") : null,
 		lastWriteDb : previous ? previous.lastWriteDb : null,
+		// the version of the server this day was written over (a `revision` in the body is no condition: the queue holds the base)
+		revision : previous ? previous.revision ?? 0 : 0,
 	});
 	codified_code_fields.forEach(field => { day[field] = body[field] === "" ? null : body[field] ?? null; });
 	return day;
+}
+
+// The content of a day as the server would store it, for a comparison: the texts in their stored form, the label lists as sets, the values
+// the server reads back otherwise (a White stamp without the baby is no stamp, "06:45" is "06:45:00", two decimals of a temperature).
+function stored_content(day) {
+	const out = {};
+	const blank = blank_day(day.date);
+	Object.keys(blank).forEach((key) => {
+		if (!day_meta.includes(key)) out[key] = day[key] === undefined ? blank[key] : day[key];
+	});
+	["freeMucusSensation", "freeMucusObservation", "freeOther"].forEach((key) => { out[key] = [...new Set((out[key] || []).map(clean_label))].sort(); });
+	out.codifiedMucusObservation = [...new Set(out.codifiedMucusObservation || [])].sort();
+	out.comment = clean_text(out.comment);
+	out.temperature = out.temperature > 0 ? Math.round(out.temperature * 100) / 100 : null;
+	out.temperatureTime = out.temperature !== null && out.temperatureTime ? (out.temperatureTime.length === 5 ? out.temperatureTime + ":00" : out.temperatureTime) : null;
+	if (out.stampColor === "White" && !out.stampBaby) out.stampColor = null;
+	out.counterStart = out.counterStart > 0 ? out.counterStart : null;
+	codified_code_fields.concat(["stampColor", "codifiedArrow"]).forEach((key) => { if (out[key] === "" || out[key] === undefined) out[key] = null; });
+	["cycleFirstDay", "dayNotObserved", "stampBaby", "isPeak", "sexUnion", "observationPaused", "codifiedBleedingBrown"].forEach((key) => { out[key] = !!out[key]; });
+	return out;
+}
+
+// Do two Days hold the same thing once the server has stored them? Where they stand in their cycle, when and by whom they were written and
+// their revision are set aside (the one case a conflict needs no one to choose: introduction, section 8, of the API).
+export function same_day(a, b) {
+	return JSON.stringify(stored_content(a)) === JSON.stringify(stored_content(b));
+}
+
+// The fields of two Days that differ, as the server would store them (day_meta set aside).
+export function differing_fields(a, b) {
+	const left = stored_content(a), right = stored_content(b);
+	return Object.keys(left).filter((key) => JSON.stringify(left[key]) !== JSON.stringify(right[key]));
 }
 
 // a Day of the API -> the flat shape the screens draw. `descriptions` is the list of known descriptions, to recover their ids.

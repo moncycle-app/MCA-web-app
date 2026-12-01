@@ -34,6 +34,7 @@ const routes = {
 	"/register": () => import("../../screens/register/register.js"),
 	"/verify_email": () => import("../../screens/verify_email/verify_email.js"),
 	"/settings": () => import("../../screens/settings/settings.js"),
+	"/conflicts": () => import("../../screens/conflicts/conflicts.js"),
 };
 const markup = new Map();
 let current = null;   // {screen, controller, path}

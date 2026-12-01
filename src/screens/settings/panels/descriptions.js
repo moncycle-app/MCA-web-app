@@ -16,6 +16,7 @@ import { moncycle_config } from "../../../js/core/config.js";
 import { moncycle_store } from "../../../js/model/store.js";
 import { t, t_map } from "../../../js/core/i18n.js";
 import { description_from_api, type_from_int, exists } from "../../../js/model/descriptions.js";
+import { clean_label } from "../../../js/model/text.js";
 import { by_id, el, delegate } from "../../../js/core/dom.js";
 import { settings_api, settings_error, settings_form_say, settings_read, settings_say, settings_state, settings_sync_later } from "../common.js";
 import { settings_text } from "../text.js";
@@ -115,7 +116,7 @@ export function settings_desc_row(description) {
 
 // A description is kept trimmed and in lower case (the server does the same): what is typed is compared and sent that way.
 export function settings_desc_row_name(row) {
-	return row.querySelector(".desc_name").value.trim().toLowerCase();
+	return clean_label(row.querySelector(".desc_name").value);
 }
 
 // Name or type changed: save it. Only a difference is sent (focus, Tab and arrows make events with none): what is typed is compared with
@@ -138,7 +139,9 @@ export function settings_desc_save(row) {
 
 	settings_say(line, "busy", "⏳");
 	known.sent = {name: name, type: type};
-	settings_api("POST", moncycle_config.api_url("/description/" + encodeURIComponent(id)), {name: name, type: type_from_int[type]}).then(function () {
+	// a label of type "undefined" (0) can be renamed, not given that type back: the API takes only observation or sensation
+	const change = type == 0 ? {name: name} : {name: name, type: type_from_int[type]};
+	settings_api("POST", moncycle_config.api_url("/description/" + encodeURIComponent(id)), change).then(function () {
 		if (edit == settings_desc_last_edit) settings_say(line, "ok", t("settings.saved"), true);
 		// what the page holds of the keyword follows what was saved (the duplicate check, the emoji)
 		known.name = name;
@@ -217,9 +220,11 @@ export async function settings_desc_move_to_comments(row) {
 			catch (e) { /* what the server could not take stays in the queue, and is sent again */ }
 			// the description is deleted only when every day has the name in its comment
 			const waiting = plan.change.filter(function (one) { return moncycle_store.pending[one.date]; }).length;
+			// a day to check holds its change, unsent, until the user chooses: the description stays meanwhile
+			const to_check = plan.change.filter(function (one) { return moncycle_store.conflicts[one.date]; }).length;
 			const refused = run.refused.length;
-			if (waiting || refused) {
-				settings_say(line, "error", waiting ? t("settings.desc_comment_offline") : settings_text.desc_comment_refused(plan.change.length - refused, refused));
+			if (waiting || to_check || refused) {
+				settings_say(line, "error", waiting ? t("settings.desc_comment_offline") : to_check ? t("settings.desc_comment_conflicts") : settings_text.desc_comment_refused(plan.change.length - refused, refused));
 				button_after = "⚠️";
 				return;
 			}
@@ -290,9 +295,11 @@ export async function settings_desc_merge(row, target_id) {
 			try { await moncycle_store.flush(); }
 			catch (e) { /* what the server could not take stays in the queue, and is sent again */ }
 			const waiting = change.filter(function (one) { return moncycle_store.pending[one.date]; }).length;
+			// a day to check holds its change, unsent, until the user chooses: the description stays meanwhile
+			const to_check = change.filter(function (one) { return moncycle_store.conflicts[one.date]; }).length;
 			const refused = run.refused.length;
-			if (waiting || refused) {
-				settings_say(line, "error", waiting ? t("settings.desc_comment_offline") : settings_text.desc_comment_refused(change.length - refused, refused));
+			if (waiting || to_check || refused) {
+				settings_say(line, "error", waiting ? t("settings.desc_comment_offline") : to_check ? t("settings.desc_comment_conflicts") : settings_text.desc_comment_refused(change.length - refused, refused));
 				return;
 			}
 		}

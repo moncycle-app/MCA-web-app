@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("..", import.meta.url));
 const src = join(root, "src");
 const script = join(root, "scripts/build.mjs");
-const screens = ["timeline", "auth", "recover", "register", "verify_email", "settings"];
+const screens = ["timeline", "auth", "recover", "register", "verify_email", "settings", "conflicts"];
 
 function files(dir) {
 	return readdirSync(dir).flatMap((name) => statSync(join(dir, name)).isDirectory() ? files(join(dir, name)) : [join(dir, name)]);

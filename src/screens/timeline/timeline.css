@@ -137,6 +137,62 @@
 	background-color: var(--yellow);
 }
 
+/* the data conflict (screens/conflicts): a card under the header, in the notice colour, that leads to the screen settling it */
+.conflicts_signal {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	max-width: 600px;
+	box-sizing: border-box;
+	width: calc(100% - 24px);
+	margin: 0 auto 12px;
+	padding: 12px 14px;
+	border: 1px solid var(--notice);
+	border-radius: var(--radius);
+	background-color: var(--notice-bg);
+	color: var(--ink);
+	text-decoration: none;
+}
+
+.conflicts_signal[hidden] {
+	display: none;
+}
+
+.conflicts_icon {
+	font-size: 1.5em;
+	line-height: 1;
+}
+
+.conflicts_body {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+
+.conflicts_body b {
+	font-family: var(--font-title);
+}
+
+.conflicts_text {
+	font-size: .9em;
+	color: var(--muted);
+}
+
+.conflicts_action {
+	flex: none;
+	padding: 6px 12px;
+	border-radius: var(--radius-s);
+	background-color: var(--chip);
+	font-weight: 600;
+	font-size: .9em;
+}
+
+.conflicts_signal:hover .conflicts_action {
+	background-color: var(--line);
+}
+
 .sync_status button {
 	margin-left: 8px;
 	font-size: 1em;
@@ -1284,7 +1340,7 @@
 }
 
 /* --- what starts hidden or sized, from the markup (the script shows and hides them) --------------------------------------------- */
-:where([data-screen="timeline"]) :is(#actu, #sync_status, #recap, #timeline, #jour_form, #jour_form_saving, #jour_form_saved, #jour_form_unsent, #bulk_form, #desc_add_form_sensation, #desc_add_form_observation, #desc_category_other) {
+:where([data-screen="timeline"]) :is(#actu, #sync_status, #recap, #timeline, #jour_form, #jour_form_saving, #jour_form_saved, #jour_form_unsent, #jour_form_conflict, #bulk_form, #desc_add_form_sensation, #desc_add_form_observation, #desc_category_other) {
 	display: none;
 }
 

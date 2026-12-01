@@ -937,5 +937,72 @@
 	"captcha.load_failed": "The captcha could not be loaded.",
 	"compat.notice": "This version of the app ({webapp}) works with {range} of the server, which is running version {api}. To be safe, nothing is sent to the server and nothing is erased from this device: your pending changes are kept. Use the version of the app intended for this server, or update it.",
 	"compat.range_one": "version {min}",
-	"compat.range_many": "versions {min} to {max}"
+	"compat.range_many": "versions {min} to {max}",
+	"timeline.conflicts_title": "Data conflict",
+	"timeline.conflicts_text": {
+		"one": "{count} day was changed here and elsewhere: choose the version to keep.",
+		"other": "{count} days were changed here and elsewhere: choose the version to keep."
+	},
+	"timeline.conflicts_action": "Resolve →",
+	"timeline.form_conflict": " ⚠️ another version of this day is to check",
+	"settings.desc_comment_conflicts": "some of these days were also changed elsewhere and are waiting for your choice (“Days to check” on the timeline). The description has not been deleted: run the action again afterwards.",
+	"conflicts.document_title": "moncycle.app - data conflicts",
+	"conflicts.title": "Data conflicts",
+	"conflicts.intro": "These days were changed on this device and elsewhere (another device or another session) before this device could send its changes. Nothing has been lost: for each day, choose the version to keep. Until then, this device shows its own version.",
+	"conflicts.left": {
+		"one": "{count} day left to check",
+		"other": "{count} days left to check"
+	},
+	"conflicts.none": "✅ Nothing left to check.",
+	"conflicts.all_mine": "Keep all my versions",
+	"conflicts.all_server": "Keep all the server's versions",
+	"conflicts.group_cycle": "Cycle of {date}",
+	"conflicts.group_month": "{month} {year}",
+	"conflicts.group_count": {
+		"one": "{count} day",
+		"other": "{count} days"
+	},
+	"conflicts.group_mine": "Keep my versions of this group",
+	"conflicts.group_server": "Keep the server's versions of this group",
+	"conflicts.confirm_mine": {
+		"one": "Keep your version for {count} day?",
+		"other": "Keep your versions for {count} days?"
+	},
+	"conflicts.confirm_server": {
+		"one": "Keep the server's version for {count} day? The change made on this device will be dropped.",
+		"other": "Keep the server's versions for {count} days? The changes made on this device will be dropped."
+	},
+	"conflicts.local": "On this device",
+	"conflicts.server": "On the server",
+	"conflicts.written": "written {date} at {clock}",
+	"conflicts.written_unknown": "time unknown",
+	"conflicts.cleared": "Cleared day",
+	"conflicts.keep_mine": "Keep my version",
+	"conflicts.keep_server": "Keep the server's version",
+	"conflicts.more": {
+		"one": "Show {count} more day",
+		"other": "Show {count} more days"
+	},
+	"conflicts.empty_value": "—",
+	"conflicts.yes": "yes",
+	"conflicts.baby": "👶",
+	"conflicts.temperature_at": "{value} at {time}",
+	"conflicts.stamp.Red": "red",
+	"conflicts.stamp.Green": "green",
+	"conflicts.stamp.Yellow": "yellow",
+	"conflicts.stamp.White": "white",
+	"conflicts.field.stamp": "Stamp",
+	"conflicts.field.first_day": "First day of a cycle",
+	"conflicts.field.peak": "Peak",
+	"conflicts.field.not_observed": "Nothing observed",
+	"conflicts.field.paused": "Observations paused",
+	"conflicts.field.union": "Union",
+	"conflicts.field.counter": "Counter",
+	"conflicts.field.temperature": "Temperature",
+	"conflicts.field.sensations": "Sensations",
+	"conflicts.field.observations": "Observations",
+	"conflicts.field.other_labels": "Other descriptions",
+	"conflicts.field.fc_note": "FertilityCare note",
+	"conflicts.field.arrow": "Arrow",
+	"conflicts.field.comment": "Comment"
 }

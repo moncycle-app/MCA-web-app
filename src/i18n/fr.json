@@ -937,5 +937,72 @@
 	"captcha.load_failed": "Le captcha n'a pas pu être chargé.",
 	"compat.notice": "Cette version de l'application ({webapp}) fonctionne avec {range} du serveur, qui est en version {api}. Par prudence, rien n'est envoyé au serveur et rien n'est effacé de cet appareil : vos modifications en attente sont conservées. Utilisez la version de l'application prévue pour ce serveur, ou mettez-la à jour.",
 	"compat.range_one": "la version {min}",
-	"compat.range_many": "les versions {min} à {max}"
+	"compat.range_many": "les versions {min} à {max}",
+	"timeline.conflicts_title": "Conflit de données",
+	"timeline.conflicts_text": {
+		"one": "{count} jour a été modifié ici et ailleurs : choisissez la version à garder.",
+		"other": "{count} jours ont été modifiés ici et ailleurs : choisissez la version à garder."
+	},
+	"timeline.conflicts_action": "Résoudre →",
+	"timeline.form_conflict": " ⚠️ une autre version de ce jour est à vérifier",
+	"settings.desc_comment_conflicts": "certains de ces jours ont aussi été modifiés ailleurs et attendent votre choix (« Jours à vérifier » sur le tableau). La description n’est pas supprimée : relancez l’action ensuite.",
+	"conflicts.document_title": "moncycle.app - conflits de données",
+	"conflicts.title": "Conflits de données",
+	"conflicts.intro": "Ces jours ont été modifiés sur cet appareil et ailleurs (un autre appareil ou une autre session) avant que cet appareil ait pu envoyer ses changements. Rien n’est perdu : pour chaque jour, choisissez la version à garder. En attendant, cet appareil affiche sa propre version.",
+	"conflicts.left": {
+		"one": "Il reste {count} jour à vérifier",
+		"other": "Il reste {count} jours à vérifier"
+	},
+	"conflicts.none": "✅ Plus rien à vérifier.",
+	"conflicts.all_mine": "Garder toutes mes versions",
+	"conflicts.all_server": "Garder toutes les versions du serveur",
+	"conflicts.group_cycle": "Cycle du {date}",
+	"conflicts.group_month": "{month} {year}",
+	"conflicts.group_count": {
+		"one": "{count} jour",
+		"other": "{count} jours"
+	},
+	"conflicts.group_mine": "Garder mes versions de ce groupe",
+	"conflicts.group_server": "Garder les versions du serveur de ce groupe",
+	"conflicts.confirm_mine": {
+		"one": "Garder votre version pour {count} jour ?",
+		"other": "Garder vos versions pour {count} jours ?"
+	},
+	"conflicts.confirm_server": {
+		"one": "Garder la version du serveur pour {count} jour ? La modification faite sur cet appareil sera abandonnée.",
+		"other": "Garder les versions du serveur pour {count} jours ? Les modifications faites sur cet appareil seront abandonnées."
+	},
+	"conflicts.local": "Sur cet appareil",
+	"conflicts.server": "Sur le serveur",
+	"conflicts.written": "écrit le {date} à {clock}",
+	"conflicts.written_unknown": "moment inconnu",
+	"conflicts.cleared": "Jour effacé",
+	"conflicts.keep_mine": "Garder ma version",
+	"conflicts.keep_server": "Garder la version du serveur",
+	"conflicts.more": {
+		"one": "Afficher {count} jour de plus",
+		"other": "Afficher {count} jours de plus"
+	},
+	"conflicts.empty_value": "—",
+	"conflicts.yes": "oui",
+	"conflicts.baby": "👶",
+	"conflicts.temperature_at": "{value} à {time}",
+	"conflicts.stamp.Red": "rouge",
+	"conflicts.stamp.Green": "vert",
+	"conflicts.stamp.Yellow": "jaune",
+	"conflicts.stamp.White": "blanc",
+	"conflicts.field.stamp": "Gommette",
+	"conflicts.field.first_day": "Premier jour d’un cycle",
+	"conflicts.field.peak": "Sommet",
+	"conflicts.field.not_observed": "Rien observé",
+	"conflicts.field.paused": "Observations en pause",
+	"conflicts.field.union": "Union",
+	"conflicts.field.counter": "Compteur",
+	"conflicts.field.temperature": "Température",
+	"conflicts.field.sensations": "Sensations",
+	"conflicts.field.observations": "Observations",
+	"conflicts.field.other_labels": "Autres descriptions",
+	"conflicts.field.fc_note": "Note FertilityCare",
+	"conflicts.field.arrow": "Flèche",
+	"conflicts.field.comment": "Commentaire"
 }

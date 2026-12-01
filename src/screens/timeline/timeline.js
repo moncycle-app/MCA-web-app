@@ -17,7 +17,7 @@ import { device } from "../../js/core/device.js";
 import { moncycle_news } from "../../js/services/news.js";
 import * as dates from "../../js/model/dates.js";
 import { t, t_map } from "../../js/core/i18n.js";
-import { by_id, delegate, display, el } from "../../js/core/dom.js";
+import { by_id, delegate, display, el, show } from "../../js/core/dom.js";
 import { blank_day, day_from_api } from "../../js/model/day.js";
 import { constante_from_api, cycle_line_length, cycle_of, cycle_span, structure_of } from "../../js/model/cycles.js";
 import { description_from_api } from "../../js/model/descriptions.js";
@@ -56,6 +56,7 @@ function start_timeline(ctx) {
 		moncycle_store.on("changed", store_changed),
 		moncycle_store.on("sent", day_sent),
 		moncycle_store.on("failed", day_failed),
+		moncycle_store.on("conflicts", show_conflicts),
 	];
 	const signal = ctx.signal;
 	delegate(document, "click", ".cycle_options a", download_export, {signal});
@@ -113,6 +114,22 @@ function start_timeline(ctx) {
 		if (device.keep.getItem("auth") != state.constante.no_user_account) location.reload();
 	}, {signal});
 	if (moncycle_store.account) show_account();
+	show_conflicts();
+}
+
+// The days to check: a link to their screen while there is one, and the day form says when the open day is one of them (its changes
+// wait for the user's choice there, they are not sent).
+export function show_conflicts() {
+	const count = moncycle_store.conflict_count();
+	const signal = by_id("conflicts_signal");
+	by_id("conflicts_text").textContent = count ? t("timeline.conflicts_text", {count: count}) : "";
+	show(signal, count > 0);
+	const open_conflict = state.menu_opened_date !== null && !!moncycle_store.conflicts[state.menu_opened_date];
+	display(by_id("jour_form_conflict"), open_conflict);
+	if (open_conflict) {
+		display(by_id("jour_form_saving"), false);
+		display(by_id("jour_form_unsent"), false);
+	}
 }
 
 function stop_timeline() {
@@ -233,6 +250,7 @@ export function show_sync_status(status) {
 	let unsent = status.pending > 0 && status.error && status.error.kind != "rejected";
 	if (unsent) display(by_id("jour_form_saving"), false);
 	display(by_id("jour_form_unsent"), !!(unsent && state.menu_opened_date !== null && moncycle_store.pending[state.menu_opened_date]));
+	show_conflicts();
 }
 
 // the height of the whole page, as the browser lays it out

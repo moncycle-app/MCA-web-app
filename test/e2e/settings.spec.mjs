@@ -9,7 +9,7 @@ test("every panel opens from the menu", async ({ page, signed_in }) => {
 	for (const name of names) {
 		await page.locator("#menu_" + name).click();
 		await expect(page.locator("#panel_" + name)).toBeVisible();
-		await page.locator(`#panel_${name} a.back`).click();
+		await page.locator("#nav_back").click();
 		await expect(page.locator("#menu")).toBeVisible();
 	}
 });

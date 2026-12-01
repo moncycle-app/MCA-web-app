@@ -4,15 +4,21 @@ import { readFileSync } from "node:fs";
 
 export const server = {
 	requests: [],
-	// (request: {method, url, body}) => {status, json?, headers?}; status 0 is "no answer"
+	// (request: {method, url, body, headers}) => {status, json?, headers?}, or a promise of it; status 0 is "no answer"
 	handler: () => ({ status: 200, json: { data: {} } }),
+	in_flight: 0,       // requests waiting for their answer
+	max_in_flight: 0,   // the most there were at once
 };
 
 function fake_fetch(url, options = {}) {
 	const request = { method: options.method || "GET", url: String(url), body: options.body === undefined ? undefined : JSON.parse(options.body), headers: options.headers || {} };
 	server.requests.push(request);
-	return new Promise((resolve, reject) => queueMicrotask(() => {
-		const answer = server.handler(request);
+	server.in_flight += 1;
+	server.max_in_flight = Math.max(server.max_in_flight, server.in_flight);
+	return new Promise((resolve, reject) => queueMicrotask(async () => {
+		let answer;
+		try { answer = await server.handler(request); }
+		finally { server.in_flight -= 1; }
 		if (answer.status === 0) return reject(new TypeError("network"));
 		resolve({
 			ok: answer.status >= 200 && answer.status < 300,

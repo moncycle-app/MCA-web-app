@@ -1,0 +1,20 @@
+<header class="app_header">
+	<h1 class="logo"><img class="logo_mark" src="img/logo.svg" alt="" width="32" height="32" /><span id="name"></span></h1>
+	<div class="logo_sub" data-i18n="common.on_app"><span data-slot="app">mon<span class="logo_cycle">cycle</span>.app</span></div>
+	<a data-i18n="settings.back_to_cycles" class="nav_button" href="#/"></a>
+	<form id="f_logout" action="api/v3/token" method="delete"><button data-i18n="settings.logout" type="submit" id="but_logout" class="nav_button red"></button></form>
+</header>
+<!-- The days changed here and elsewhere before they could be sent (js/model/store.js, the conflicts): the user chooses which version
+     stays. Every choice is a form: a card's carries its date, a group's or the whole list's its scope. -->
+<div class="content cf_screen">
+	<h2 data-i18n="conflicts.title"></h2>
+	<p data-i18n="conflicts.intro" class="label_info"></p>
+	<p class="cf_left" id="cf_left" role="status"></p>
+	<form class="cf_bulk" id="cf_all" hidden>
+		<input type="hidden" name="scope" value="all" />
+		<button data-i18n="conflicts.all_mine" type="submit" name="choice" value="mine" class="primary"></button>
+		<button data-i18n="conflicts.all_server" type="submit" name="choice" value="server"></button>
+	</form>
+	<div id="cf_groups"></div>
+	<p class="cf_none" id="cf_none" data-i18n="conflicts.none" hidden></p>
+</div>

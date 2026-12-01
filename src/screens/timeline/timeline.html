@@ -15,6 +15,12 @@
 	<button data-i18n="timeline.news_close" type="button" id="fermer_actu"></button>
 </div>
 <div class="sync_status" id="sync_status"></div>
+<!-- the days changed here and elsewhere, waiting for the user's choice (screens/conflicts): a link, never a block -->
+<a class="conflicts_signal" id="conflicts_signal" href="#/conflicts" hidden>
+	<span class="conflicts_icon" aria-hidden="true">⚠️</span>
+	<span class="conflicts_body"><b data-i18n="timeline.conflicts_title"></b><span class="conflicts_text" id="conflicts_text"></span></span>
+	<span data-i18n="timeline.conflicts_action" class="conflicts_action"></span>
+</a>
 <div class="content macro" id="recap"></div>
 <div class="content micro" id="timeline"></div>
 <div id="jour_form" class="popup">
@@ -178,6 +184,7 @@
 		<span data-i18n="timeline.form_saving" class="popup_save_status" id="jour_form_saving"></span>
 		<span data-i18n="timeline.form_saved" class="popup_save_status green" id="jour_form_saved"></span>
 		<span data-i18n="timeline.form_unsent" class="popup_save_status red" id="jour_form_unsent"></span>
+		<a data-i18n="timeline.form_conflict" class="popup_save_status red" id="jour_form_conflict" href="#/conflicts"></a>
 	</div>
 </div>
 

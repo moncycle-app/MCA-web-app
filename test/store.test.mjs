@@ -36,6 +36,8 @@ beforeEach(() => {
 	store.blocked = null;
 	store.error = null;
 	store.retry_count = 0;
+	store.touched = {};
+	store.edit_base = {};
 	store.wipe_data(false);
 	store.account = { ...ACCOUNT, allCyclesFirstDay: [DAY], allObservationPausedDates: [] };
 });
@@ -138,9 +140,10 @@ test("a copy of schema 8 is dropped, its queue kept with the note of the API", (
 	const packed = { ...body(), codifiedBleedingObservation: "VLB", codifiedMucusSensation: "10", codifiedMucusObservation: "KL" };
 	localStorage.setItem("data_pending", JSON.stringify({ [DAY]: { op: "put", body: packed }, "2026-03-09": { op: "delete", lastWriteClientUtc: null } }));
 	store.init();
-	assert.deepEqual(store.days, {});
+	// the copy is gone; the day of the queue is shown from the queue (the user's latest), not from the old copy
+	assert.deepEqual(Object.keys(store.days), [DAY]);
+	assert.equal(store.days[DAY].codifiedBleedingObservation, "VL");
 	assert.equal(store.last_sync, null);
-	assert.equal(localStorage.getItem("data_day_" + DAY), null);
 	assert.equal(store.pending_count(), 2);
 	const kept = JSON.parse(localStorage.getItem("data_pending"))[DAY].body;
 	assert.equal(kept.codifiedBleedingObservation, "VL");
@@ -226,4 +229,282 @@ test("an API generation out of the range blocks every write and keeps the queue"
 	assert.equal(writes().length, 0);
 	assert.equal(store.pending_count(), 1);
 	assert.equal(incompatible.length, 1);
+});
+
+/* ---------------------------------------------------------------------------
+** Revisions, If-Match and the conflicts the user settles. `db` is a server that keeps revisions and answers If-Match as the contract
+** says (412 revision_mismatch with details.current), and cleans the texts it stores as the real one does.
+** ------------------------------------------------------------------------ */
+const { clean_text, clean_label } = await import("/js/model/text.js");
+const { blank_day } = await import("/js/model/day.js");
+
+let db = {};
+const day_in_db = (date) => db[date] || { ...blank_day(date), revision: 0 };
+const if_match_of = (request) => request.headers["If-Match"];
+function revision_server(request) {
+	const path = request.url.replace("/api/v3", "");
+	const date = (path.match(/^\/day\/(\d{4}-\d{2}-\d{2})/) || [])[1];
+	if (path === "/server_info") return { status: 200, json: { data: { appVersion: "16dev" } } };
+	if (!date) return { status: 404, json: { error: { code: "not_found", message: "" } } };
+	const current = day_in_db(date);
+	if (request.method === "GET") return { status: 200, json: { data: current }, headers: { ETag: `"${current.revision}"` } };
+	const tag = if_match_of(request);
+	if (tag !== undefined && tag !== `"${current.revision}"`) {
+		return { status: 412, json: { error: { code: "revision_mismatch", message: "no longer that version", details: { current } } } };
+	}
+	if (request.method === "DELETE") {
+		db[date] = { ...blank_day(date), revision: current.revision + 1 };
+		return { status: 204, headers: { ETag: `"${db[date].revision}"` } };
+	}
+	const body = request.body;
+	const stored = { ...blank_day(date), ...body, date, comment: clean_text(body.comment || ""), revision: current.revision + 1, lastWriteDb: "2026-03-10T10:00:00Z" };
+	["freeMucusSensation", "freeMucusObservation", "freeOther"].forEach((key) => { stored[key] = (body[key] || []).map(clean_label); });
+	db[date] = stored;
+	return { status: current.revision ? 200 : 201, json: { data: stored }, headers: { ETag: `"${stored.revision}"` } };
+}
+// a write made elsewhere (another device): the revision moves
+function written_elsewhere(date, fields) {
+	const current = day_in_db(date);
+	db[date] = { ...current, ...fields, revision: current.revision + 1, lastWriteClientUtc: "2026-03-11T08:00:00Z", lastWriteDb: "2026-03-11T08:00:01Z" };
+	return db[date];
+}
+const conflict_events = () => events.filter(([name]) => name === "conflicts");
+const day_writes = () => writes();
+
+function with_revisions() {
+	db = {};
+	server.handler = revision_server;
+	server.max_in_flight = 0;
+	store.on("conflicts", (detail) => events.push(["conflicts", detail]));
+}
+// a day the copy holds as the server answered it
+function known_day(date, revision, fields = {}) {
+	db[date] = { ...blank_day(date), stampColor: "Green", comment: "seen", ...fields, revision };
+	store.set_day({ ...db[date] });
+}
+
+test("text: the stored form of a text and of a label, joiners kept", () => {
+	assert.equal(clean_text("  a\r\nb\rc\u0007\u0000 \t\n"), "a\nb\nc");
+	assert.equal(clean_text(" x "), " x ", "a no-break space is no space to PHP's trim");
+	assert.equal(clean_text("👩‍👧 ‎"), "👩‍👧 ‎");
+	assert.equal(clean_label("  Dry\tSOFT "), "dry\tsoft");
+});
+
+test("a change remembers the revision it is based on, across two edits, and sends it as If-Match", async () => {
+	with_revisions();
+	known_day(DAY, 4);
+	let up = false;
+	server.handler = (request) => (up ? revision_server(request) : { status: 0 });
+	store.queue_day(body({ comment: "one" }));
+	await assert.rejects(store.flush());
+	store.queue_day(body({ comment: "two" }));
+	await assert.rejects(store.flush());
+	assert.equal(store.pending[DAY].base, 4);
+	up = true;
+	await store.flush();
+	assert.ok(day_writes().length >= 1);
+	assert.ok(day_writes().every((request) => if_match_of(request) === '"4"'), "every try names the first base");
+	assert.equal(store.days[DAY].revision, 5);
+	assert.equal(store.days[DAY].comment, "two");
+});
+
+test("the day form keeps the revision it opened on, a sync under it does not move the base", async () => {
+	with_revisions();
+	known_day(DAY, 2);
+	store.begin_edit(DAY);
+	store.merge({ days: [written_elsewhere(DAY, { comment: "elsewhere" })] });
+	assert.equal(store.days[DAY].revision, 3);
+	server.handler = () => ({ status: 0 });
+	store.queue_day(body({ comment: "mine" }));
+	await assert.rejects(store.flush());
+	assert.equal(store.pending[DAY].base, 2);
+	store.end_edit();
+});
+
+test("a new day is sent with If-Match \"0\"; an entry of an older version of the app without If-Match", async () => {
+	with_revisions();
+	store.queue_day(body());
+	await store.flush();
+	assert.equal(if_match_of(day_writes()[0]), '"0"');
+
+	server.requests.length = 0;
+	localStorage.setItem("data_version", "9/16dev/test-webapp");
+	localStorage.setItem("data_pending", JSON.stringify({ "2026-03-11": { op: "put", body: body({ date: "2026-03-11" }) } }));
+	store.init();
+	assert.equal(store.pending["2026-03-11"].base, undefined);
+	await store.flush();
+	assert.equal(day_writes().length, 1);
+	assert.equal(if_match_of(day_writes()[0]), undefined);
+	assert.equal(store.pending_count(), 0);
+});
+
+test("a cleared day keeps the revision of the ETag of its 204, and the next write names it", async () => {
+	with_revisions();
+	known_day(DAY, 3);
+	store.queue_delete(DAY, "2026-03-10T09:00:00Z");
+	await store.flush();
+	assert.equal(store.days[DAY], undefined);
+	assert.equal(store.revision_of(DAY), 4);
+	assert.equal(JSON.parse(localStorage.getItem("data_revisions"))[DAY], 4);
+	store.queue_day(body());
+	await store.flush();
+	assert.equal(if_match_of(day_writes().at(-1)), '"4"');
+});
+
+test("412: the day goes to the conflicts with both versions, the rest of the queue is sent, the copy shows the user's", async () => {
+	with_revisions();
+	const dates = ["2026-03-10", "2026-03-11", "2026-03-12"];
+	dates.forEach((date) => known_day(date, 1));
+	const theirs = written_elsewhere("2026-03-11", { comment: "on the other phone" });
+	dates.forEach((date) => store.queue_day(body({ date, comment: "mine " + date })));
+	await store.flush();
+	assert.equal(store.pending_count(), 0);
+	assert.deepEqual(Object.keys(store.conflicts), ["2026-03-11"]);
+	const conflict = store.conflict_list()[0];
+	assert.equal(conflict.local.comment, "mine 2026-03-11");
+	assert.equal(conflict.server.comment, "on the other phone");
+	assert.equal(conflict.server.revision, theirs.revision);
+	assert.equal(conflict.local_written, "2026-03-10T09:00:00Z");
+	assert.equal(conflict.server_written, "2026-03-11T08:00:00Z");
+	assert.equal(store.days["2026-03-11"].comment, "mine 2026-03-11");
+	assert.equal(db["2026-03-10"].comment, "mine 2026-03-10");
+	assert.equal(db["2026-03-12"].comment, "mine 2026-03-12");
+	assert.equal(conflict_events().at(-1)[1].count, 1);
+	assert.equal(events.filter(([name, detail]) => name === "status").at(-1)[1].conflicts, 1);
+	assert.ok(!events.some(([name]) => name === "failed"), "a conflict is no refusal");
+
+	// a later sync brings that day again: the server's side follows, the conflict stays
+	const newer = written_elsewhere("2026-03-11", { comment: "again elsewhere" });
+	store.merge({ days: [newer] });
+	assert.equal(store.conflicts["2026-03-11"].server.comment, "again elsewhere");
+	assert.equal(store.days["2026-03-11"].comment, "mine 2026-03-11");
+
+	// the list survives a reload of the store
+	store.conflicts = {};
+	localStorage.setItem("data_version", `${store.schema}/16dev/test-webapp`);
+	store.init();
+	assert.equal(store.conflict_count(), 1);
+	assert.equal(store.conflicts["2026-03-11"].local.body.comment, "mine 2026-03-11");
+});
+
+test("keep mine: sent again with the server's revision; another 412 updates the conflict and nothing is retried by itself", async () => {
+	with_revisions();
+	known_day(DAY, 1);
+	written_elsewhere(DAY, { comment: "elsewhere" });   // revision 2
+	store.queue_day(body({ comment: "mine" }));
+	await store.flush();
+	assert.equal(store.conflict_count(), 1);
+
+	server.requests.length = 0;
+	written_elsewhere(DAY, { comment: "a third write" });   // revision 3: the user chose over revision 2
+	store.keep_mine([DAY]);
+	await store.flush();
+	assert.deepEqual(day_writes().map(if_match_of), ['"2"']);
+	assert.equal(store.conflicts[DAY].server.comment, "a third write");
+	assert.equal(store.conflicts[DAY].server.revision, 3);
+	await store.flush();
+	assert.equal(day_writes().length, 1, "no new try without the user");
+
+	store.keep_mine([DAY]);
+	await store.flush();
+	assert.equal(store.conflict_count(), 0);
+	assert.equal(db[DAY].comment, "mine");
+	assert.equal(store.days[DAY].revision, 4);
+});
+
+test("keep the server's: the change is dropped, the copy takes the server's day", async () => {
+	with_revisions();
+	known_day(DAY, 1);
+	written_elsewhere(DAY, { comment: "elsewhere", isPeak: true });
+	store.queue_day(body({ comment: "mine" }));
+	await store.flush();
+	server.requests.length = 0;
+	assert.equal(store.keep_server([DAY]), 1);
+	await store.flush();
+	assert.equal(day_writes().length, 0);
+	assert.equal(store.conflict_count(), 0);
+	assert.equal(store.pending_count(), 0);
+	assert.equal(store.days[DAY].comment, "elsewhere");
+	assert.equal(store.days[DAY].isPeak, true);
+	assert.equal(store.revision_of(DAY), 2);
+});
+
+test("a 412 on a day equal to the server's once stored (CRLF, trailing spaces, labels in another order) asks nothing", async () => {
+	with_revisions();
+	known_day(DAY, 1);
+	written_elsewhere(DAY, { stampColor: "Green", comment: "a\nb", freeMucusSensation: ["dry", "soft"], temperature: 36.5, temperatureTime: "06:45:00", lastWriteClientUtc: "2026-03-11T08:00:00Z" });
+	store.queue_day(body({ comment: "a\r\nb  ", freeMucusSensation: ["Soft ", "dry"], temperature: 36.5, temperatureTime: "06:45" }));
+	await store.flush();
+	assert.equal(store.conflict_count(), 0);
+	assert.equal(store.pending_count(), 0);
+	assert.equal(store.days[DAY].comment, "a\nb");
+	assert.equal(store.revision_of(DAY), 2);
+	assert.ok(events.some(([name, detail]) => name === "sent" && detail.date === DAY));
+});
+
+test("300 conflicts: sent a few at a time, then one choice for all of them", async () => {
+	with_revisions();
+	const dates = Array.from({ length: 300 }, (_, i) => new Date(Date.UTC(2025, 0, 1 + i)).toISOString().slice(0, 10));
+	dates.forEach((date) => known_day(date, 1));
+	dates.forEach((date) => written_elsewhere(date, { comment: "elsewhere" }));
+	const slow = (request) => new Promise((resolve) => setTimeout(() => resolve(revision_server(request)), 1));
+	server.handler = slow;
+	dates.forEach((date) => store.queue_day(body({ date, comment: "offline for weeks" })));
+	await store.flush();
+	assert.equal(store.conflict_count(), 300);
+	assert.ok(server.max_in_flight > 1 && server.max_in_flight <= store.flush_concurrency, "bounded concurrency: " + server.max_in_flight);
+
+	const { bulk_choose } = await import("/screens/conflicts/conflicts.js");
+	const i18n = await import("/js/core/i18n.js");
+	const { readFileSync } = await import("node:fs");
+	i18n.use_catalog(JSON.parse(readFileSync(new URL("../src/i18n/fr.json", import.meta.url), "utf8")), "fr");
+	const asked = [];
+	server.requests.length = 0;
+	server.max_in_flight = 0;
+	assert.equal(bulk_choose("mine", dates, (question) => { asked.push(question); return true; }), 300);
+	await store.flush();
+	assert.deepEqual(asked, ["Garder vos versions pour 300 jours ?"]);
+	assert.equal(store.conflict_count(), 0);
+	assert.equal(day_writes().length, 300);
+	assert.ok(day_writes().every((request) => if_match_of(request) === '"2"'));
+	assert.ok(server.max_in_flight <= store.flush_concurrency);
+	assert.ok(dates.every((date) => db[date].comment === "offline for weeks"));
+
+	// refused: nothing changes
+	dates.slice(0, 5).forEach((date) => written_elsewhere(date, { comment: "x" }));
+	dates.slice(0, 5).forEach((date) => store.queue_day(body({ date, comment: "y" })));
+	await store.flush();
+	assert.equal(bulk_choose("server", dates.slice(0, 5), () => false), 0);
+	assert.equal(store.conflict_count(), 5);
+});
+
+test("a ZWJ emoji goes through the queue, the send and the answer whole", async () => {
+	with_revisions();
+	const family = "👩‍👧";
+	store.queue_day(body({ comment: family + " ok  ", freeMucusSensation: [family] }));
+	assert.ok(JSON.parse(localStorage.getItem("data_pending"))[DAY].body.comment.includes(family));
+	await store.flush();
+	assert.ok(day_writes()[0].body.comment.includes("‍"));
+	assert.equal(store.days[DAY].comment, family + " ok");
+	assert.deepEqual(store.days[DAY].freeMucusSensation, [family]);
+});
+
+test("a sync does not overwrite a waiting day nor move its base", async () => {
+	with_revisions();
+	known_day(DAY, 2);
+	server.handler = () => ({ status: 0 });
+	store.queue_day(body({ comment: "waiting" }));
+	await assert.rejects(store.flush());
+	store.touched = {};
+	store.merge({ days: [written_elsewhere(DAY, { comment: "elsewhere" })] });
+	assert.equal(store.days[DAY].comment, "waiting");
+	assert.equal(store.pending[DAY].base, 2);
+});
+
+test("labels: a new name never goes to freeOther, and no label is made of type undefined", async () => {
+	const { to_day_fields } = await import("/js/model/descriptions.js");
+	const list = [{ name: "old", type: 0 }, { name: "dry", type: 2 }, { name: "clear", type: 1 }];
+	assert.deepEqual(to_day_fields(["old", "dry", "clear", "unknown"], list), { freeMucusObservation: ["clear"], freeMucusSensation: ["dry"], freeOther: ["old"] });
+	assert.throws(() => store.queue_description("x", "undefined"));
+	assert.equal(store.pending_descriptions.length, 0);
 });

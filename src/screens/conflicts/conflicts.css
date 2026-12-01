@@ -1,0 +1,175 @@
+/* moncycle.app
+**
+** Copyright (C) 2021-2026 Tech 4 Fertility, aka. T4F (https://tech4fertility.org)
+** SPDX-License-Identifier: AGPL-3.0-or-later
+**
+** This program is free software: you can redistribute it and/or modify it under
+** the terms of the GNU Affero General Public License as published by the Free
+** Software Foundation, either version 3 of the License, or (at your option) any
+** later version. It is distributed WITHOUT ANY WARRANTY; see the licence for details.
+**
+** https://www.moncycle.app
+** https://github.com/moncycle-app/backend-api-web-app
+*/
+
+/* The days to check (screens/conflicts): groups that open one at a time, a card per day with both versions side by side. The colours
+** are the variables of css/theme.css; a field that differs is --diff-bg. */
+
+.cf_screen {
+	padding: 0 12px 60px;
+}
+
+.cf_left {
+	font-weight: 600;
+}
+
+.cf_left:empty {
+	display: none;
+}
+
+.cf_bulk,
+.cf_choice {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin: 10px 0;
+}
+
+.cf_group {
+	margin-bottom: 10px;
+	border: 1px solid var(--line);
+	border-radius: var(--radius);
+	padding: 0 10px;
+}
+
+.cf_group > summary {
+	padding: 10px 0;
+	cursor: pointer;
+	font-family: var(--font-title);
+	font-weight: 600;
+}
+
+.cf_group_count {
+	color: var(--muted);
+	font-weight: 400;
+}
+
+.cf_date {
+	margin: 10px 0 6px;
+}
+
+.cf_table {
+	width: 100%;
+	border-collapse: collapse;
+	table-layout: fixed;
+}
+
+.cf_table th,
+.cf_table td {
+	padding: 5px 6px;
+	vertical-align: top;
+	text-align: left;
+	border-bottom: 1px solid var(--hairline);
+	overflow-wrap: anywhere;
+}
+
+.cf_table thead th {
+	width: 38%;
+}
+
+.cf_field {
+	color: var(--muted);
+	font-weight: 400;
+	font-size: .9em;
+}
+
+.cf_side,
+.cf_written,
+.cf_cleared {
+	display: block;
+}
+
+.cf_written {
+	color: var(--muted);
+	font-weight: 400;
+	font-size: .85em;
+}
+
+.cf_cleared {
+	color: var(--red-ink);
+	font-size: .9em;
+}
+
+.cf_value {
+	white-space: pre-wrap;
+}
+
+.cf_diff {
+	background-color: var(--diff-bg);
+}
+
+.cf_empty {
+	color: var(--muted);
+}
+
+.cf_chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+
+.cf_chip {
+	padding: 2px 8px;
+	border-radius: var(--radius-s);
+	background-color: var(--chip);
+	font-size: .9em;
+	white-space: normal;
+}
+
+.cf_more {
+	margin: 4px 0 12px;
+}
+
+.cf_none {
+	font-weight: 600;
+}
+
+/* narrow screens: the choices are one per line, each as wide as its box */
+@media (max-width: 600px) {
+	.cf_bulk,
+	.cf_choice {
+		flex-direction: column;
+		align-items: stretch;
+	}
+
+	/* a row is its field's name on a line of its own, then the two versions side by side (a name in a column of its own is too narrow) */
+	.cf_table,
+	.cf_table tbody,
+	.cf_table thead {
+		display: block;
+	}
+
+	.cf_table tr {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		border-bottom: 1px solid var(--hairline);
+	}
+
+	.cf_table th,
+	.cf_table td {
+		border-bottom: 0;
+	}
+
+	.cf_table thead td {
+		display: none;
+	}
+
+	.cf_table thead th {
+		width: auto;
+	}
+
+	.cf_table th.cf_field {
+		grid-column: 1 / -1;
+		padding-bottom: 0;
+	}
+}

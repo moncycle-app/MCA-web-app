@@ -17,12 +17,13 @@ import { t, clock, format_number } from "../../js/core/i18n.js";
 import { date_compact, date_long, date_long_node, weekday_name, format_temperature, temperature_unit } from "../../js/model/format.js";
 import { by_id, el, display, is_hidden } from "../../js/core/dom.js";
 import { day_to_api } from "../../js/model/day.js";
+import { clean_label } from "../../js/model/text.js";
 import { fc_boxes_from_note, fc_boxes_unticked_by, fc_note_from_boxes, fc_note_regex } from "../../js/model/fc_notation.js";
 import { type_from_int, unsent_description } from "../../js/model/descriptions.js";
 import { day_timeline2recap } from "./recap_view.js";
 import { day_timeline2timeline, hide_method_parts, trois_jours } from "./cycle_view.js";
 import { graph_preparation_data } from "./chart_view.js";
-import { rebuild, track_day, view_day } from "./timeline.js";
+import { rebuild, show_conflicts, track_day, view_day } from "./timeline.js";
 import { state } from "./state.js";
 
 // the siblings of a node that match a selector
@@ -127,10 +128,10 @@ export function bind_desc_add_forms() {
 export function desc_add_submit(form) {
 	let desc_type = parseInt(form.dataset.descType);
 	const input = form.querySelector(".desc_add_input");
-	let name = input.value.trim().toLowerCase();
+	let name = clean_label(input.value);
 	let status = form.querySelector(".desc_add_status");
 	if (name == "") return;
-	let duplicate = state.description.some(d => d.name.toLowerCase() == name);
+	let duplicate = state.description.some(d => d.name == name);
 	if (duplicate) {
 		status.textContent = t("timeline.desc_add_duplicate", {name: name});
 		return;
@@ -150,6 +151,8 @@ export function open_menu(e, date = null) {
 	else o_date = dates.parse(e.currentTarget.getAttribute('date'));
 	date = dates.str(o_date);
 	state.menu_opened_date = date;
+	// what the user changes now is based on the day as this form shows it (js/model/store.js sends it with If-Match)
+	moncycle_store.begin_edit(date);
 	let j = state.day_timeline[state.menu_opened_date];
 	let stamp = j.stamp? j.stamp : "";
 	// the long date with its weekday in a span of its own (not bold), then the day of the cycle as a badge
@@ -179,6 +182,7 @@ export function open_menu(e, date = null) {
 	display(by_id("jour_form_saving"), false);
 	display(by_id("jour_form_saved"), false);
 	display(by_id("jour_form_unsent"), !!moncycle_store.pending[date]);
+	show_conflicts();
 	by_id("form_date").value = j.date_obs;
 	by_id("form_fc_saved").value = state.constante.nfp_method==3 || state.constante.nfp_method==4 ? j.fc_score ?? "" : "";
 	if (j.fc_score && (state.constante.nfp_method==3 || state.constante.nfp_method==4)) {
@@ -248,6 +252,7 @@ export function close_menu(e) {
 	display(by_id("bulk_form"), false);
 	display(by_id("jour_form"), false);
 	state.menu_opened_date = null;
+	moncycle_store.end_edit();
 	// the cycles moved while the form was open: draw them again from the copy
 	if (state.page_needs_reload) rebuild();
 }
