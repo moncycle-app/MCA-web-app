@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as dates from "/js/model/dates.js";
-import { fc_score_to_codified, fc_score_from_api, fc_note_regex, fc_note_from_packed, fc_note_from_boxes, fc_boxes_from_note, fc_boxes_unticked_by } from "/js/model/fc_notation.js";
+import { fc_score_to_codified, fc_score_from_api, fc_note_regex, fc_note_problems, fc_note_from_packed, fc_note_from_boxes, fc_boxes_from_note, fc_boxes_unticked_by } from "/js/model/fc_notation.js";
 import { description_from_api, resolve, exists, of_day, to_day_fields } from "/js/model/descriptions.js";
 import { day_from_api, day_to_api, blank_day, is_blank, day_from_body, stamp_from_api } from "/js/model/day.js";
 import * as cycles from "/js/model/cycles.js";
@@ -423,4 +423,17 @@ test("cycle stats: the averages of the complete cycles before", () => {
 	assert.deepEqual(first, { cycles: 0, length: null, peak: null, after_peak: null });
 	const many = Array.from({ length: 10 }, (_, i) => dates.add_days("2026-09-01", -28 * i));
 	assert.equal(stats.previous_cycles(many, [], {}, many[0]).cycles, stats.PREVIOUS_CYCLES);
+});
+
+test("fc_note_problems names each part of a note that is not valid", () => {
+	const parts = (note) => fc_note_problems(note).map((problem) => problem.part);
+	assert.deepEqual(fc_note_problems("H B 6C"), []);
+	assert.deepEqual(parts("H M 10CKR X1 AP RAP"), ["bleeding", "pain"]);
+	assert.deepEqual(fc_note_problems("H M")[0].found, "H M");
+	assert.deepEqual(parts("6 10"), ["discharge"]);
+	assert.deepEqual(parts("X1 X2"), ["number"]);
+	assert.deepEqual(parts("AD 10KL"), ["order"]);
+	assert.deepEqual(parts("Z"), ["unknown"]);
+	assert.deepEqual(parts("CCCCCCCCC"), ["letters"]);
+	for (const bad of ["Z", "12", "VL VL", "HM", "2 4", "X1X2", "APLAP", "AD 10KL", "1010DL", "10 10", "6 X1 X2"]) assert.ok(fc_note_problems(bad).length > 0, bad);
 });

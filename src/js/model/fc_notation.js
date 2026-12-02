@@ -27,6 +27,47 @@ const starts_with_code = (text, codes) => codes.find((code) => text.startsWith(c
 // whatever passes is read whole by fc_score_to_codified (an R, accepted among the letters, is left out; C/K is C and K).
 export const fc_note_regex = /^\s*((VH|VL|H|M|L(?!AP))\s*B?|B)?\s*(10DL|10SL|10WL|10|2W|[02468])?\s*(C\/K|[BCGKLPYR]){0,8}\s*(X[123]|AD)?\s*(RAP|LAP|AP)?\s*$/i;
 
+/* Why a note fails fc_note_regex, one problem per part of the notation: [{part, found}] with `part` one of "bleeding", "discharge",
+** "letters", "number", "pain" (a part given twice or too many letters), "order" (parts out of order) or "unknown" (not a code), `found` the
+** codes or characters concerned. The note is cut into codes as fc_score_to_codified does (L is the light flow only first, a B is brown
+** only beside a flow or alone at the start). An empty list for a note that passes fc_note_regex; for one that fails, never empty. */
+export function fc_note_problems(str) {
+	const text = String(str ?? "").toUpperCase();
+	if (fc_note_regex.test(text)) return [];
+	const RANK = { bleeding: 0, discharge: 1, letters: 2, number: 3, pain: 4 };
+	const tokens = [];
+	let rest = text.trimStart();
+	let first = !/^\s/.test(text);   // a note starting with a space has no flow
+	while (rest !== "") {
+		let part, code;
+		if ((code = starts_with_code(rest, PAINS))) part = "pain";
+		else if ((code = starts_with_code(rest, NUMBERS))) part = "number";
+		else if ((code = starts_with_code(rest, DISCHARGES))) part = "discharge";
+		else if ((code = starts_with_code(rest, first ? FLOWS : ["VH", "VL", "H", "M"]))) part = "bleeding";   // an L is a flow only first
+		else if (rest.startsWith("C/K")) { part = "letters"; code = "C/K"; }
+		else if (rest.startsWith("B") && tokens.every((token) => token.part === "bleeding") && !tokens.some((token) => token.code === "B")) { part = "bleeding"; code = "B"; }
+		else if (LETTERS.includes(rest[0]) || rest[0] === "R") { part = "letters"; code = rest[0]; }
+		else { part = "unknown"; code = rest[0]; }
+		tokens.push({ part, code });
+		first = false;
+		rest = rest.slice(code.length).trimStart();
+	}
+	const problems = [];
+	const found_in = (part) => tokens.filter((token) => token.part === part).map((token) => token.code);
+	for (const part of ["bleeding", "discharge", "number", "pain"]) {
+		const codes = found_in(part).filter((code) => part !== "bleeding" || code !== "B");   // brown comes once beside one flow
+		if (codes.length > 1) problems.push({ part, found: codes.join(" ") });
+	}
+	if (found_in("letters").length > 8) problems.push({ part: "letters", found: found_in("letters").join(" ") });
+	const unknown = found_in("unknown");
+	if (unknown.length) problems.push({ part: "unknown", found: unknown.join(" ") });
+	const firsts = tokens.filter((token, at) => token.part !== "unknown" && tokens.findIndex((other) => other.part === token.part) === at);
+	const letters_apart = tokens.filter((token) => token.part === "letters").some((token, at, all) => all.length > 1 && tokens.indexOf(token) - tokens.indexOf(all[0]) !== at);
+	if (firsts.some((token, at) => at > 0 && RANK[token.part] < RANK[firsts[at - 1].part]) || letters_apart) problems.push({ part: "order", found: "" });
+	if (!problems.length) problems.push({ part: "unknown", found: text.trim() });   // never an empty answer for a note that fails
+	return problems;
+}
+
 // A note -> the six fields of the API. Each part is read in the order of the notation. The notation has one B, brown or black bleeding: it is
 // in the letters only beside a discharge ("6BC"), anywhere else it is codifiedBleedingBrown. It has two L, which mean different things: L at the
 // start is the light flow, any other L the lubricative letter, and a note starting with a space has no flow (" L", the letter alone). What is no

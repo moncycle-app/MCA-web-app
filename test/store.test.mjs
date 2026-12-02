@@ -41,7 +41,7 @@ beforeEach(() => {
 	store.wipe_data(false);
 	store.account = { ...ACCOUNT, allCyclesFirstDay: [DAY], allObservationPausedDates: [] };
 });
-afterEach(() => clearTimeout(store.retry_timer));
+afterEach(() => { clearTimeout(store.retry_timer); clearTimeout(store.poll_timer); });
 
 const body = (extra = {}) => ({ date: DAY, stampColor: "Green", comment: "x", lastWriteClientUtc: "2026-03-10T09:00:00Z", ...extra });
 const writes = () => server.requests.filter((request) => request.method !== "GET" && request.url.includes("/day/"));

@@ -99,6 +99,12 @@ export const moncycle_store = {
 
 	// the sync is not run again for a page that comes back into view within this delay (ms)
 	wake_min_interval : 20000,
+	// a page that stays in view syncs by itself every poll_interval_focused (ms) with the focus, else poll_interval, spread by +-poll_jitter (a fraction) so
+	// that many clients do not call the server together; the pull is cheap (`timeline_sync?since=`, 304 on the account)
+	poll_interval : 60000,           // the page is in view but another window has the focus
+	poll_interval_focused : 15000,   // the window has the focus: the user is looking at it
+	poll_jitter : 0.2,
+	poll_timer : null,
 	request_timeout : 30000,
 	retry_delays : [5000, 15000, 60000, 300000],
 	// how many writes of days are sent at once
@@ -286,8 +292,10 @@ export const moncycle_store = {
 			if (stamp !== null) device.storage.setItem(moncycle_store.keys.version, stamp);
 		}
 
+		moncycle_store.plan_poll();
 		window.addEventListener("online", function () { moncycle_store.wake(true); });
-		window.addEventListener("focus", function () { moncycle_store.wake(false); });
+		window.addEventListener("focus", function () { moncycle_store.wake(false); moncycle_store.plan_poll(); });
+		window.addEventListener("blur", function () { moncycle_store.plan_poll(); });
 		document.addEventListener("visibilitychange", function () { if (!document.hidden) moncycle_store.wake(false); });
 		// unsent changes are kept in localStorage and sent at the next visit, but a session that ends before
 		// then drops them with the rest: leaving with some waiting asks first
@@ -311,6 +319,21 @@ export const moncycle_store = {
 		if (moncycle_store.expired) return;
 		if (!force && moncycle_store.pending_count() == 0 && Date.now() - moncycle_store.last_pull < moncycle_store.wake_min_interval) return;
 		moncycle_store.sync().catch(function () { });
+	},
+
+	// The periodic pull, for a page that stays in view (other clients - iOS, Android, another tab - write meanwhile).
+	// Not while hidden (the return to view syncs), offline, or in the back-off after a failure (plan_retry owns it).
+	plan_poll : function () {
+		clearTimeout(moncycle_store.poll_timer);
+		if (moncycle_store.expired) return;
+		let spread = 1 + (Math.random() * 2 - 1) * moncycle_store.poll_jitter;
+		let interval = document.hasFocus() ? moncycle_store.poll_interval_focused : moncycle_store.poll_interval;
+		moncycle_store.poll_timer = setTimeout(function () {
+			let resting = document.hidden || navigator.onLine === false || moncycle_store.error || moncycle_store.retry_count > 0;
+			// forced: the 20 s throttle of wake() is for returns to the page, and would skip every other tick of a 15 s poll
+			if (!resting) moncycle_store.wake(true);
+			moncycle_store.plan_poll();
+		}, interval * spread);
 	},
 
 	/* -----------------------------------------------------------------------

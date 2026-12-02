@@ -37,7 +37,7 @@ export function install_fake_api() {
 	globalThis.window.history = { replaceState: (state, title, url) => location_calls.push("replace " + url) };
 	globalThis.window.location.reload = () => location_calls.push("reload");
 	globalThis.window.addEventListener = () => { };
-	globalThis.document = { addEventListener() { }, hidden: false, querySelectorAll: () => [] };
+	globalThis.document = { addEventListener() { }, hidden: false, hasFocus: () => true, querySelectorAll: () => [] };
 	globalThis.fetch = async (url, options) => {
 		const path = String(url);
 		if (path.startsWith("i18n/")) return { ok: true, json: async () => JSON.parse(readFileSync(new URL("../../src/" + path, import.meta.url), "utf8")) };

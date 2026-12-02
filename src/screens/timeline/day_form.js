@@ -18,7 +18,7 @@ import { date_compact, date_long, date_long_node, weekday_name, format_temperatu
 import { by_id, el, display, is_hidden } from "../../js/core/dom.js";
 import { day_to_api } from "../../js/model/day.js";
 import { clean_label } from "../../js/model/text.js";
-import { fc_boxes_from_note, fc_boxes_unticked_by, fc_note_from_boxes, fc_note_regex } from "../../js/model/fc_notation.js";
+import { fc_boxes_from_note, fc_boxes_unticked_by, fc_note_from_boxes, fc_note_problems, fc_note_regex } from "../../js/model/fc_notation.js";
 import { type_from_int, unsent_description } from "../../js/model/descriptions.js";
 import { day_timeline2recap } from "./recap_view.js";
 import { day_timeline2timeline, hide_method_parts, trois_jours } from "./cycle_view.js";
@@ -179,6 +179,8 @@ export function open_menu(e, date = null) {
 	else display(by_id("jour_form_prev"), false);
 	by_id("form_data").reset();
 	by_id("fc_msg").replaceChildren();
+	by_id("fc_errors").replaceChildren();
+	by_id("fc_errors").hidden = true;
 	display(by_id("jour_form_saving"), false);
 	display(by_id("jour_form_saved"), false);
 	display(by_id("jour_form_unsent"), !!moncycle_store.pending[date]);
@@ -334,9 +336,43 @@ export function suppr_day_timeline() {
 	}
 }
 
+// per part of the notation: the heading of the form it is named by, and what is wrong
+const FC_ERRORS = {
+	bleeding : ["timeline.bleeding_title", "timeline.fc_error_bleeding"],
+	discharge : ["timeline.sensations_title", "timeline.fc_error_discharge"],
+	letters : ["timeline.finger_test_title", "timeline.fc_error_letters"],
+	number : ["timeline.recurrence_title", "timeline.fc_error_number"],
+	pain : ["timeline.pain_title", "timeline.fc_error_pain"],
+	order : ["timeline.fc_error_order_title", "timeline.fc_error_order"],
+	unknown : ["timeline.fc_error_unknown_title", "timeline.fc_error_unknown"],
+};
+
+function fc_error_item(problem) {
+	const [title_key, text_key] = FC_ERRORS[problem.part];
+	const item = document.createElement("li");
+	const title = document.createElement("strong");
+	title.textContent = t(title_key);
+	const text = document.createElement("span");
+	text.textContent = t(text_key);
+	item.append(title, text);
+	if (problem.found) {
+		const codes = document.createElement("span");
+		codes.className = "fc_err_codes";
+		for (const code of problem.found.split(" ")) {
+			const chip = document.createElement("code");
+			chip.textContent = code;
+			codes.append(chip);
+		}
+		item.append(codes);
+	}
+	return item;
+}
+
 export function fc_test_note() {
 	const note = by_id("form_fc").value;
 	const message = by_id("fc_msg");
+	const errors = by_id("fc_errors");
+	errors.replaceChildren();
 	if (!note) {
 		message.replaceChildren();
 	}
@@ -349,7 +385,12 @@ export function fc_test_note() {
 		message.textContent = t("timeline.fc_syntax_invalid");
 		message.classList.add("red");
 		message.classList.remove("green");
+		// one line per part of the notation that is wrong, named like the headings of the form
+		for (const problem of fc_note_problems(note)) {
+			errors.append(fc_error_item(problem));
+		}
 	}
+	errors.hidden = errors.children.length === 0;
 }
 
 function fc_boxes() {

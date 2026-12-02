@@ -1501,3 +1501,54 @@
 .stats_compare tbody td {
 	font-weight: 600;
 }
+
+/* why the note is not valid: one card per part of the notation (its heading, what is wrong, the codes found), under the field; it scrolls
+   with the form, so the sticky header stays small */
+.fc_errors {
+	display: grid;
+	gap: 8px;
+	margin: 0 0 14px;
+	padding: 0;
+	list-style: none;
+}
+
+.fc_errors li {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 10px;
+	padding: 8px 12px;
+	border: 1px solid var(--red);
+	border-radius: var(--radius);
+	background-color: color-mix(in srgb, var(--red) 12%, transparent);
+	font-size: .9em;
+	line-height: 1.35;
+}
+
+.fc_errors strong {
+	flex: 0 0 100%;
+	font-size: .75em;
+	letter-spacing: .08em;
+	text-transform: uppercase;
+	color: var(--red-ink);
+}
+
+.fc_errors span:not(.fc_err_codes) {
+	flex: 1 1 14em;
+	min-width: 0;
+}
+
+.fc_err_codes {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+
+.fc_err_codes code {
+	padding: 1px 7px;
+	border-radius: 6px;
+	background-color: var(--red);
+	color: var(--on-color);
+	font-family: var(--font-mono);
+	font-weight: 700;
+}
