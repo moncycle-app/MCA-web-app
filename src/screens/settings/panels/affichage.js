@@ -54,6 +54,9 @@ export function settings_fill_settings(account) {
 	});
 	// the unit only matters when the temperature is tracked (the setting is kept either way)
 	by_id("f_temperature_unit").hidden = !account.temperatureTracking;
+	// the thermal average line is drawn on the temperature chart: same rule. A server that does not send the setting (an older one, or one of
+	// the person's own) does not know it: no box, so that no request carries the key, and the line stays off (account_setting's default).
+	by_id("f_thermal_average").hidden = !account.temperatureTracking || !settings.thermalAverage;
 }
 
 // the two orders, each shown with today's compact date written in it; the default is the first, so the select always holds a value

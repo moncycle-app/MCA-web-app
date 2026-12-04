@@ -179,6 +179,7 @@ export function rebuild() {
 	Object.values(state.graphs).forEach(function (graph) { graph.destroy(); });
 	state.graphs = {};
 	state.graph_data = {};
+	state.graph_days = {};
 	state.peaks = [];
 	state.counter_starts = {};
 	state.day_timeline = {};

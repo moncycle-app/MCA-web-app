@@ -16,7 +16,7 @@ import { moncycle_store } from "../../js/model/store.js";
 import * as dates from "../../js/model/dates.js";
 import { t, t_map, t_node, format_number } from "../../js/core/i18n.js";
 import { date_compact, temperature_unit, format_temperature } from "../../js/model/format.js";
-import { to_unit } from "../../js/model/temperature.js";
+import { to_unit, heat as temperature_heat } from "../../js/model/temperature.js";
 import { by_id, el, display } from "../../js/core/dom.js";
 import { counter_days, peak_follow_days } from "../../js/model/cycles.js";
 import { cycle_stats, fill_level, filled_percent, percent, previous_cycles, todo_runs } from "../../js/model/cycle_stats.js";
@@ -382,8 +382,8 @@ export function day_timeline2timeline(j) {
 			day_timeline.append(el("span", {class: "fc pas_mucus pas_mucus_temp"}, ...fc_note2nodes(j.fc_score || "")));
 			if ((state.constante.nfp_method==1 || state.constante.nfp_method==4) && j.temperature) {
 				let temp = parseFloat(j.temperature);
-				// how warm, from 0 (36.5° and under) to 1 (37.5° and over): the colours are in timeline.css
-				const heat = String(Math.min(1, Math.max(0, temp - 36.5)) || 0);
+				// how warm, from 0 (36.5° and under) to 1 (37.5° and over): the colours are in timeline.css, the chart's curve takes the same
+				const heat = String(temperature_heat(temp));
 				const temp_cell = el("span", {class: "t pas_mucus pas_fc", text: format_temperature(temp)});
 				temp_cell.style.setProperty("--heat", heat);
 				day_timeline.append(temp_cell);

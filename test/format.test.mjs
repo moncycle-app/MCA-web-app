@@ -20,7 +20,7 @@ const { constante_from_api, structure_of, account_setting } = await import("/js/
 const setting = (value, is_set = true, standard = value) => ({ value, isSet: is_set, default: standard });
 function account(settings = {}) {
 	return { userId: 7, nickname: "T", method: "cervicalMucus", temperatureTracking: true, language: "FR", allCyclesFirstDay: [], allObservationPausedDates: [], customSettings: {}, settings: {
-		timelineAscending: setting(true, false), autoMailExport: setting(false, false), dayBackgroundColor: setting(true, false),
+		timelineAscending: setting(true, false), autoMailExport: setting(false, false), dayBackgroundColor: setting(true, false), thermalAverage: setting(false, false),
 		dateFormat: setting("DMY_SLASH", false), dateOrder: setting("DAY_FIRST", false), temperatureUnit: setting("C", false), notificationEmails: setting("", false), ...settings } };
 }
 beforeEach(() => {
@@ -114,7 +114,7 @@ test("settings: the value, the default, and a reset with null", () => {
 });
 
 test("settings: each optional setting makes a round trip through the copy", () => {
-	const values = { timelineAscending: false, autoMailExport: true, dayBackgroundColor: false, dateOrder: "MONTH_FIRST", temperatureUnit: "F", notificationEmails: "a@b.fr;c@d.fr" };
+	const values = { timelineAscending: false, autoMailExport: true, dayBackgroundColor: false, thermalAverage: true, dateOrder: "MONTH_FIRST", temperatureUnit: "F", notificationEmails: "a@b.fr;c@d.fr" };
 	for (const [name, value] of Object.entries(values)) {
 		store.set_setting(name, value);
 		assert.equal(store.setting(name), value, name);

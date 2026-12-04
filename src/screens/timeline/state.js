@@ -37,6 +37,7 @@ export function reset_state() {
 	counter_starts : {},
 	page_needs_reload: false,
 	graph_data : {},
+	graph_days : {},   // the days of each cycle by ISO date ({temperature in Celsius, is_peak}): what the thermal average is computed from
 	graphs : {},
 	cycle_curseur : 0,
 	date_loaded: null,

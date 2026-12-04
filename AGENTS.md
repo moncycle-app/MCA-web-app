@@ -81,6 +81,30 @@ jQuery has been removed from the project (no dependency, no `<script>`, no `src/
   `dateOrder`) and **every temperature** (`format_temperature`, `parse_temperature`: `temperatureUnit` C or F). Display only: the API and the copy carry ISO
   dates and **Celsius** (`day_to_api` takes the unit the form was typed in and sends Celsius). `dayBackgroundColor: false` puts `no_day_color` on `<html>`.
   The optional settings of the settings screen are forms of `form.setting_form` (`panels/affichage.js`), one key each, a reset sends `null`.
+- **The thermal average line** (`js/model/thermal_average.js`, drawn by `screens/timeline/chart_view.js`): an optional reference line on the temperature chart of each cycle,
+  a mathematical, indicative reading aid. It carries no meaning about fertility or the cycle and no text may suggest one. The rule is the contract's ("The thermal average line" of the
+  OpenAPI file; the PDF of an export and the iOS app compute the same H, and the three test the same vectors, `test/thermal_average.test.mjs`). `thermal_average(days, peaks)` (Celsius, pure, no DOM)
+  is the mean m of 3 consecutive days with a temperature: the last 3 of the last run when there is no peak, the days P-3, P-2, P-1 of the earliest peak P otherwise; fewer than 3, a gap or a day
+  without temperature: `null` (nothing borrowed from an older run; calendar dates, never steps of 24 h). `thermal_line(m, unit)` is H = m + 0.3 °C, in Fahrenheit that H converted
+  (0.3 is a delta: 0.54 °F, `offset_in`, never +32), **rounded as the unit is shown** (2 decimals in °C, 1 in °F, a half up: `round_shown`, not `to_unit`, whose `Math.round(x * 10) / 10`
+  gives 98.1 for 98.15). The line, its label, the aria text and the axis maximum all use this rounded H (`thermal_position`: where it is on the chart's Celsius axis). m is never drawn or labelled.
+  Nothing is stored, queued or sent: it is computed at every draw from `state.graph_days` (ISO date -> Celsius, peak, day of the cycle, stamp; `state.graph_data`, the curve, is keyed by ISO date too). Both are filled
+  by `graph_preparation_data` from the same value, so the average is made of exactly the points of the curve: only the days of the cycle as `cycle_span` gives it (a pause ends it), and no
+  temperature on a day marked "not observed" (`charted_temperature`). It is a second dataset flagged `thermal` (dashed, `--thermal` of `css/theme.css`), outside tooltip and legend, its label
+  drawn by a small inline plugin; the axis (`thermal_axis_max`) is raised only when the line is above the highest temperature. The choice is **the account's optional setting `thermalAverage`**
+  (default `false`, synced across the person's devices): `moncycle_store.setting("thermalAverage")`, read at every draw, and part of `structure_of`, so a change (here or by a sync) draws
+  the cycles again. Its box is a `form.setting_form` like the others, shown only with `temperatureTracking` **and** when the server sends `settings.thermalAverage` (an older server, or
+  one of the person's own, has none: no box, no key sent, the line off).
+- **The look of the temperature chart** (`screens/timeline/chart_style.js`; `chart_view.js` holds the data). Colours are read from `css/theme.css` when a chart is made
+  (`palette()`, set on the chart by a `beforeInit` plugin: Chart.js draws once inside its constructor) and only mixed in the script (`mix`, `with_alpha`). Each point takes the colour of
+  its day (`CURVE_COLOURS` of chart_style.js: `"stamp"`, the stamp's `--red` `--green` `--yellow`, the white one edged `--white-edge`, none `--neutral`; or `"heat"`, the
+  temperature's, as the timeline's pills through `heat()` of `js/model/temperature.js`), and the curve between two points goes from one colour to the other (`segment`, a
+  gradient per piece; a segment's context has no chart, a `holder` gets it in `beforeInit`); monotone (no bump beyond a reading), rounded joins. The x axis counts the days of the cycle (`day_number`); a tap near a day (interaction `index`)
+  shows its day number, date, temperature in the account's unit, stamp and peak (`tooltip`, `timeline.chart_*` keys); a second tap on that day, a tap outside
+  the chart or Escape closes it (`tap_plugin`, `close_tooltip`, one document listener). The peak day, always drawn: a soft band and a thin line in
+  `--temp-hot`, a badge above the plot (`layout_padding` leaves the room): the app's peak emoji (`timeline.peak_mucus`: emojis are part of the app's identity) on a disc of `--bg` ringed in `--temp-hot`, centred from the glyph's own bounds (`centred_text_origin`, `measureText`), not the font's line box; and its point larger, ringed in `--temp-hot`. A point's edge is its fill: a ring of the page's colour cut the curve beside each point and vanished on a dark page.
+  The thermal label is a rounded pill at the first place that covers no point (`pill_place`). What the drawings read (`chart.palette`, `chart.days`, `chart.peak_line`) is on the
+  chart object, never in `chart.options`: Chart.js wraps its options in proxies that resolve every key (an array breaks them) and cannot be assigned into themselves.
 - **Public device** (`js/core/device.js`, the "This is not my device" box of the sign-in): the token is asked with `expiresInDays: 1` (the API's least), no cookie, and
   sent as `Authorization: Bearer` (`moncycle_config.bearer()`). The session marker and token live in `device.keep` (sessionStorage there), the local copy and the view
   choices in `device.storage` (memory there). Code reads and writes those two, never `localStorage` directly. `device.watch` ends the session two hours after the sign-in.

@@ -193,6 +193,18 @@
 			<button data-i18n="settings.reset_default" type="submit" name="reset" value="1" class="link_button" disabled></button>
 			<p class="form_msg" role="status"></p>
 		</form>
+
+		<form class="setting_form" data-setting="thermalAverage" id="f_thermal_average" action="api/v3/account" method="post" hidden>
+			<div class="choice choice_check">
+				<input type="checkbox" name="thermalAverage" value="1" id="i_thermal_average" />
+				<label for="i_thermal_average">
+					<span data-i18n="settings.thermal_average_label" class="choice_title"></span>
+					<span data-i18n="settings.thermal_average_hint" class="choice_text"></span>
+				</label>
+			</div>
+			<button data-i18n="settings.reset_default" type="submit" name="reset" value="1" class="link_button" disabled></button>
+			<p class="form_msg" role="status"></p>
+		</form>
 	</section>
 
 

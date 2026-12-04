@@ -23,6 +23,9 @@ import { start, refresh, has_session } from "./core/router.js";
 
 await Promise.all([moncycle_config.ready, i18n_ready]);
 set_session_end_handler(() => moncycle_store.expire_session());
+// A development build kept the thermal average choice on the device (`thermal_average`); it is the account's `thermalAverage` now. The old key
+// is removed, its value is not carried over (that build never shipped). Harmless to run again; can go in a later version.
+try { device.storage.removeItem("thermal_average"); } catch (e) { }
 // A public device: the session ends two hours after the sign-in. The token is asked to end on the server too (the API cannot make
 // one shorter than a day, so this call is what ends it early; it is lost if the tab was closed before).
 device.watch(async () => {
