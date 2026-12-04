@@ -17,14 +17,14 @@
 
 const FLOWS = ["VH", "VL", "H", "M", "L"];   // VL before L
 const DISCHARGES = ["10DL", "10SL", "10WL", "10", "2W", "0", "2", "4", "6", "8"];   // the longest code first
-const LETTERS = ["B", "C", "G", "K", "P", "Y", "L"];   // the order the server answers them in
+const LETTERS = ["B", "C", "G", "K", "P", "Y", "R", "L"];   // the order the server answers them in
 const NUMBERS = ["X1", "X2", "X3", "AD"];
 const PAINS = ["RAP", "LAP", "AP"];
 
 const starts_with_code = (text, codes) => codes.find((code) => text.startsWith(code));
 
 // What a note may look like: each part once, in the order of the notation. Whatever the server can hold has a spelling that passes, and
-// whatever passes is read whole by fc_score_to_codified (an R, accepted among the letters, is left out; C/K is C and K).
+// whatever passes is read whole by fc_score_to_codified (C/K is C and K).
 export const fc_note_regex = /^\s*((VH|VL|H|M|L(?!AP))\s*B?|B)?\s*(10DL|10SL|10WL|10|2W|[02468])?\s*(C\/K|[BCGKLPYR]){0,8}\s*(X[123]|AD)?\s*(RAP|LAP|AP)?\s*$/i;
 
 /* Why a note fails fc_note_regex, one problem per part of the notation: [{part, found}] with `part` one of "bleeding", "discharge",
@@ -46,7 +46,7 @@ export function fc_note_problems(str) {
 		else if ((code = starts_with_code(rest, first ? FLOWS : ["VH", "VL", "H", "M"]))) part = "bleeding";   // an L is a flow only first
 		else if (rest.startsWith("C/K")) { part = "letters"; code = "C/K"; }
 		else if (rest.startsWith("B") && tokens.every((token) => token.part === "bleeding") && !tokens.some((token) => token.code === "B")) { part = "bleeding"; code = "B"; }
-		else if (LETTERS.includes(rest[0]) || rest[0] === "R") { part = "letters"; code = rest[0]; }
+		else if (LETTERS.includes(rest[0])) { part = "letters"; code = rest[0]; }
 		else { part = "unknown"; code = rest[0]; }
 		tokens.push({ part, code });
 		first = false;
@@ -71,7 +71,7 @@ export function fc_note_problems(str) {
 // A note -> the six fields of the API. Each part is read in the order of the notation. The notation has one B, brown or black bleeding: it is
 // in the letters only beside a discharge ("6BC"), anywhere else it is codifiedBleedingBrown. It has two L, which mean different things: L at the
 // start is the light flow, any other L the lubricative letter, and a note starting with a space has no flow (" L", the letter alone). What is no
-// code at that place (an R, a second flow) is left out.
+// code at that place (a second flow) is left out. RAP and LAP are pains, never a letter R or L and then AP.
 export function fc_score_to_codified(str) {
 	const note = {
 		codifiedBleedingObservation : null, codifiedBleedingBrown : false, codifiedMucusSensation : null,
@@ -93,8 +93,7 @@ export function fc_score_to_codified(str) {
 		let taken;
 		for (let at = from_part; at < parts.length && !taken; at++) {
 			const [codes, keep] = parts[at];
-			// LAP is a pain, not a flow or a letter L and then AP
-			taken = codes.includes("L") && rest.startsWith("LAP") ? undefined : starts_with_code(rest, codes);
+			taken = codes !== PAINS && starts_with_code(rest, ["RAP", "LAP"]) ? undefined : starts_with_code(rest, codes);
 			if (taken) {
 				keep(taken);
 				from_part = codes === LETTERS ? at : at + 1;   // the only part that comes several times
@@ -118,7 +117,7 @@ export function fc_score_from_api(d) {
 }
 
 /* The boxes of the day form, by id ("fc_" and the code, in lower case; the light flow is fc_flow_l, fc_l is the letter L, fc_b is brown, and
-** fc_r is a box the notation does not know: it stays in the note, it is not sent). The letter B has no box. */
+** fc_r the red letter). The letter B has no box. */
 const box_of = (code) => "fc_" + code.toLowerCase();
 const ONE_CODE_BOXES = [
 	FLOWS.map((code) => code === "L" ? "fc_flow_l" : box_of(code)),
@@ -141,7 +140,7 @@ export function fc_note_from_boxes(boxes, note) {
 		codifiedBleedingObservation : ticked(FLOWS, (code) => code === "L" ? "fc_flow_l" : box_of(code)),
 		codifiedBleedingBrown : boxes.includes("fc_b"),
 		codifiedMucusSensation : discharge,
-		codifiedMucusObservation : [...(typed_b ? ["B"] : []), ...LETTERS.filter((letter) => letter !== "B" && boxes.includes(box_of(letter))), ...(boxes.includes("fc_r") ? ["R"] : [])],
+		codifiedMucusObservation : [...(typed_b ? ["B"] : []), ...LETTERS.filter((letter) => letter !== "B" && boxes.includes(box_of(letter)))],
 		codifiedNumberObservations : ticked(NUMBERS),
 		codifiedPainObservations : ticked(PAINS),
 	});
@@ -156,7 +155,6 @@ export function fc_boxes_from_note(text) {
 		...(note.codifiedBleedingBrown ? ["fc_b"] : []),
 		...[note.codifiedMucusSensation, note.codifiedNumberObservations, note.codifiedPainObservations].filter((code) => code !== null).map(box_of),
 		...note.codifiedMucusObservation.filter((letter) => letter !== "B").map(box_of),
-		...(/R/i.test(String(text ?? "").replace(/RAP/i, "")) ? ["fc_r"] : []),
 	];
 }
 

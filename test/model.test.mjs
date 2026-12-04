@@ -70,15 +70,21 @@ test("L beside AP: a pain when glued, a flow when apart", () => {
 	assert.deepEqual(fc_score_to_codified("6KL AP").codifiedMucusObservation, ["K", "L"]);
 });
 
-test("a typed R is not a code", () => {
-	assert.deepEqual(fc_score_to_codified("6CR").codifiedMucusObservation, ["C"]);
+test("R is the red letter, RAP a pain", () => {
+	assert.deepEqual(fc_score_to_codified("6CR").codifiedMucusObservation, ["C", "R"]);
+	assert.deepEqual(fc_score_to_codified("10KR X3"), { codifiedBleedingObservation: null, codifiedBleedingBrown: false, codifiedMucusSensation: "10",
+		codifiedMucusObservation: ["K", "R"], codifiedNumberObservations: "X3", codifiedPainObservations: null });
+	assert.equal(fc_score_from_api(fc_score_to_codified("10KR X3")), "10KR X3");
+	assert.deepEqual(fc_score_to_codified("6CRAP").codifiedMucusObservation, ["C"]);
 	assert.equal(fc_score_to_codified("6CRAP").codifiedPainObservations, "RAP");
+	assert.deepEqual(fc_score_to_codified("6CR RAP").codifiedMucusObservation, ["C", "R"]);
 	assert.equal(fc_score_to_codified("R").codifiedMucusSensation, null);
+	assert.deepEqual(fc_score_to_codified("R").codifiedMucusObservation, ["R"]);
 });
 
 test("every day the server can hold reads back the same from its note; a B with no discharge is the brown of the notation", () => {
 	for (const flow of [null, "H", "L", "VL"]) for (const brown of [false, true]) for (const discharge of [null, "0", "2W", "10", "10WL"])
-		for (const letters of [[], ["B"], ["L"], ["B", "C"], ["B", "L"], ["C", "K"], ["B", "C", "G", "K", "P", "Y", "L"]])
+		for (const letters of [[], ["B"], ["L"], ["B", "C"], ["B", "L"], ["C", "K"], ["R"], ["B", "C", "G", "K", "P", "Y", "R", "L"]])
 			for (const pain of [null, "LAP", "AP"]) {
 				const fields = { codifiedBleedingObservation: flow, codifiedBleedingBrown: brown, codifiedMucusSensation: discharge, codifiedMucusObservation: letters, codifiedNumberObservations: null, codifiedPainObservations: pain };
 				const moved = discharge === null && letters.includes("B");
@@ -156,14 +162,16 @@ test("a typed letter B stays through the boxes while there is a discharge", () =
 	assert.equal(fc_note_from_boxes(["fc_8", "fc_c"], "6BC"), "8BC");
 	assert.equal(fc_note_from_boxes(["fc_c"], "6BC"), "C");
 	assert.deepEqual(sorted(fc_boxes_from_note("6BC X1")), ["fc_6", "fc_c", "fc_x1"]);
+	assert.deepEqual(sorted(fc_boxes_from_note("10KR X3")), ["fc_10", "fc_k", "fc_r", "fc_x3"]);
+	assert.deepEqual(sorted(fc_boxes_from_note("6C RAP")), ["fc_6", "fc_c", "fc_rap"]);
 });
 
-test("the box R, which the notation does not know, stays in the note and is not sent", () => {
+test("the box R is the red letter, sent with the others", () => {
 	for (const ticked of [["fc_r"], ["fc_6", "fc_c", "fc_r"], ["fc_l", "fc_r"], ["fc_h", "fc_r"]]) {
 		const note = fc_note_from_boxes(ticked, "");
 		assert.ok(fc_note_regex.test(note), note);
 		assert.deepEqual(sorted(fc_boxes_from_note(note)), sorted(ticked), note);
-		assert.ok(!fc_score_to_codified(note).codifiedMucusObservation.includes("R"));
+		assert.ok(fc_score_to_codified(note).codifiedMucusObservation.includes("R"), note);
 	}
 });
 
