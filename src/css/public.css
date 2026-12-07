@@ -210,8 +210,18 @@
 	line-height: 1.45;
 }
 
+/* spaced like the fields: the line breaks around a group are hidden */
+.public_screen .choice_group {
+	margin: 16px 0 0;
+}
+
 .public_screen .choice_group legend {
 	font-size: .9em;
+}
+
+/* the hint of a group sits right under its title */
+.public_screen form .choice_group legend + .label_info {
+	margin-top: 0;
 }
 
 /* the two demo links and the lost-password link of the sign-in card */

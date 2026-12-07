@@ -69,35 +69,41 @@
 				<legend data-i18n="settings.method_label"></legend>
 				<span data-i18n="settings.method_hint" class="label_info"></span>
 				<div class="choice">
+					<input type="radio" name="temperature_tracking" value="0" id="m_symptomatic" required />
+					<label for="m_symptomatic">
+						<span data-i18n="settings.family_symptomatic" class="choice_title"></span>
+						<span data-i18n="settings.family_symptomatic_text" class="choice_text"></span>
+					</label>
+				</div>
+				<div class="choice">
+					<input type="radio" name="temperature_tracking" value="1" id="m_symptothermal" />
+					<label for="m_symptothermal">
+						<span data-i18n="settings.family_symptothermal" class="choice_title"></span>
+						<span data-i18n="settings.family_symptothermal_text" class="choice_text"></span>
+						<span data-i18n="settings.family_symptothermal_note" class="choice_note"></span>
+					</label>
+				</div>
+				<p class="form_msg" role="status"></p>
+			</fieldset>
+			<fieldset class="choice_group">
+				<legend data-i18n="settings.notation_label"></legend>
+				<div class="choice">
 					<input type="radio" name="method" value="cervicalMucus" id="m_cervical_mucus" required />
 					<label for="m_cervical_mucus">
-						<span data-i18n="settings.method_mucus" class="choice_title"></span>
-						<span data-i18n="settings.method_mucus_text" class="choice_text"></span>
-						<span data-i18n="settings.method_mucus_source" class="choice_note"></span>
+						<span data-i18n="settings.notation_symptomatic" class="choice_title"></span>
+						<span data-i18n="settings.notation_symptomatic_text" class="choice_text"></span>
 					</label>
 				</div>
 				<div class="choice">
 					<input type="radio" name="method" value="fertilityCare" id="m_fertility_care" />
 					<label for="m_fertility_care">
-						<span data-i18n="settings.method_fc" class="choice_title"></span>
-						<span data-i18n="settings.method_fc_text" class="choice_text"></span>
+						<span data-i18n="settings.notation_fc" class="choice_title"></span>
+						<span data-i18n="settings.notation_fc_text" class="choice_text"></span>
 					</label>
 				</div>
 				<p class="form_msg" role="status"></p>
 			</fieldset>
-
-			<fieldset class="choice_group">
-				<legend data-i18n="settings.option_legend"></legend>
-				<div class="choice choice_check">
-					<input type="checkbox" name="temperature_tracking" value="1" id="m_temp" />
-					<label for="m_temp">
-						<span data-i18n="settings.temperature_label" class="choice_title"></span>
-						<span data-i18n="settings.temperature_text" class="choice_text"></span>
-					</label>
-				</div>
-				<span data-i18n="settings.temperature_symptothermal" class="label_info choice_hint"></span>
-				<p class="form_msg" role="status"></p>
-			</fieldset>
+			<p data-i18n="settings.independent_hint" class="label_info"></p>
 
 		</form>
 	</section>

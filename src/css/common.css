@@ -463,13 +463,6 @@ input[type=radio] {
 	color: var(--muted);
 }
 
-.choice_hint {
-	display: block;
-	margin: 10px 0 0;
-	padding: 4px 0 4px 12px;
-	border-left: 3px solid var(--green);
-}
-
 /* --- The captcha and the terms of service ------------------------------------------------------------------------------------- */
 
 /* the picture's frame is always there: an empty dashed one until the picture comes, so the form does not jump when it does */

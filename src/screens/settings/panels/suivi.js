@@ -29,7 +29,7 @@ import { settings_show_method_entries } from "../settings.js";
 // What each autosaved control sends, by its name. The method and the temperature make one setting of the account: each change sends both.
 export const settings_autosave = {
 	nickname : function (form) { return {nickname: settings_read(form, "nickname")}; },
-	method : function (form) { return {method: settings_read(form, "method"), temperatureTracking: settings_is_checked(form, "temperature_tracking")}; },
+	method : function (form) { return {method: settings_read(form, "method"), temperatureTracking: settings_read(form, "temperature_tracking") === "1"}; },
 	temperature_tracking : function (form) { return settings_autosave.method(form); },
 	age : function (form) { return {birthYear: parseInt(settings_read(form, "age"))}; },
 	language : function (form) { return {language: settings_read(form, "language")}; },
@@ -98,7 +98,7 @@ export function settings_setup_autosave() {
 export function settings_fill_suivi(account) {
 	const form = by_id("f_suivi");
 	form.querySelectorAll("[name=method]").forEach(function (radio) { radio.checked = radio.value == account.method; });
-	form.elements["temperature_tracking"].checked = !!account.temperatureTracking;
+	form.querySelectorAll("[name=temperature_tracking]").forEach(function (radio) { radio.checked = radio.value === (account.temperatureTracking ? "1" : "0"); });
 }
 
 export function settings_fill_profil(account) {

@@ -5,6 +5,7 @@ import { test, expect } from "./fixtures.mjs";
 async function fill_form(page) {
 	await page.goto("/#/register");
 	await page.locator("#i_nickname").fill("AB");
+	await page.locator('label[for="m_symptomatic"]').click();
 	await page.locator('label[for="m_cervical_mucus"]').click();
 	await page.locator("#i_login_email").fill("nobody@example.test");
 	await page.locator("#i_login_email_conf").fill("nobody@example.test");

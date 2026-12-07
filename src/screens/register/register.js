@@ -112,7 +112,7 @@ export const screen = {
 				captcha: field(form, "captcha"),
 				captchaToken: field(form, "captchaToken"),
 				method: field(form, "method"),
-				temperatureTracking: checked(form, "temperature_tracking"),
+				temperatureTracking: field(form, "temperature_tracking") === "1",
 				discoveredComment: field(form, "discovered_comment"),
 				termsAccepted: checked(form, "terms_accepted"),
 			};
