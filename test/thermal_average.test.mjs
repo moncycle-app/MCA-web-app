@@ -11,7 +11,7 @@ install();
 install_fake_api();
 const catalog = (name) => JSON.parse(readFileSync(fileURLToPath(new URL(`../src/i18n/${name}.json`, import.meta.url)), "utf8"));
 const i18n = await import("/js/core/i18n.js");
-const { thermal_average, thermal_line, thermal_position, round_shown, offset_in, thermal_axis_max } = await import("/js/model/thermal_average.js");
+const { thermal_average, thermal_line, round_shown, offset_in, thermal_axis_max } = await import("/js/model/thermal_average.js");
 const { structure_of } = await import("/js/model/cycles.js");
 const { heat } = await import("/js/model/temperature.js");
 const { moncycle_store: store } = await import("/js/model/store.js");
@@ -95,6 +95,8 @@ test("the axis: raised (line plus one offset) only when the line is above the hi
 	close(thermal_axis_max(37.7, 37.2), 38.0);
 	assert.equal(thermal_axis_max(37.2, 37.2), undefined);
 	assert.equal(thermal_axis_max(36.8, 37.2), undefined);
+	close(thermal_axis_max(98.2, 97.9, "F"), 98.74);   // in Fahrenheit the headroom is 0.54, the axis being in Fahrenheit
+	assert.equal(thermal_axis_max(97.9, 98.2, "F"), undefined);
 });
 
 // ---- the shared vectors: the iOS app and the PDF of the backend test the same ones (dates d1, d2... consecutive, temperatures in Celsius) ----
@@ -165,12 +167,6 @@ test("vector H: a month and a year boundary, and the week of a change of hour, a
 		close(thermal_average(run("2026-10-23", [36.40, 36.50, 36.60, 37.0]), "2026-10-26"), 36.5);   // 23, 24, 25 Oct: Europe, back
 		if (before === undefined) delete process.env.TZ; else process.env.TZ = before;
 	}
-});
-
-test("the line's Celsius position is the rounded H, converted back exactly in Fahrenheit", () => {
-	assert.equal(thermal_position(36.45, "C"), 36.75);
-	close(thermal_position(36.45, "F"), (98.2 - 32) * 5 / 9);
-	assert.equal(thermal_position(null, "F"), null);
 });
 
 // ---- the chart: a fake Chart object is enough, the dataset and the axis are what matters ----
@@ -269,7 +265,7 @@ test("chart: no line when there is no average, and the axis is left alone when t
 	assert.equal(Object.values(chart.data.datasets[1].data)[0], 37.07);
 });
 
-test("chart in Fahrenheit: the label is in the account's unit, the line stays where the Celsius axis has it", () => {
+test("chart in Fahrenheit: the curve, the line, its label and the axis are all in the account's unit", () => {
 	fake_page();
 	show(true);
 	store.account = account({ thermal: true, unit: "F" });
@@ -278,9 +274,10 @@ test("chart in Fahrenheit: the label is in the account's unit, the line stays wh
 	chart_view.graph_update("c1");
 	assert.equal(chart.data.datasets[1].label_text, "98.2°F (+0.54°F)");
 	assert.equal(chart.canvas.attributes["aria-label"], "Thermal average plus 0.3 degrees: 98.2 °F");
-	const at = Object.values(chart.data.datasets[1].data)[0];
-	close(at, (98.2 - 32) * 5 / 9);   // the line is drawn at the rounded 98.2, on the chart's Celsius axis
-	close(chart.options.scales.y.suggestedMax, at + 0.3);   // and the axis is raised from it
+	assert.deepEqual(Object.values(state.graph_data.c1), [97.5, 97.6, 97.7]);   // the curve in Fahrenheit, as the axis shows it
+	assert.deepEqual(Object.values(chart.data.datasets[1].data), [98.2, 98.2]);   // the line at the rounded H its label gives
+	close(chart.options.scales.y.suggestedMax, 98.2 + 0.54);   // and the axis is raised from it by the Fahrenheit offset
+	assert.equal(state.graph_days.c1["2026-05-01"].temperature, 36.40);   // what the average and the colours read stays Celsius
 });
 
 test("chart: a day marked not observed has no point and does not count", () => {

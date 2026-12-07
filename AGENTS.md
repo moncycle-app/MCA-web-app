@@ -87,11 +87,11 @@ jQuery has been removed from the project (no dependency, no `<script>`, no `src/
   is the mean m of 3 consecutive days with a temperature: the last 3 of the last run when there is no peak, the days P-3, P-2, P-1 of the earliest peak P otherwise; fewer than 3, a gap or a day
   without temperature: `null` (nothing borrowed from an older run; calendar dates, never steps of 24 h). `thermal_line(m, unit)` is H = m + 0.3 °C, in Fahrenheit that H converted
   (0.3 is a delta: 0.54 °F, `offset_in`, never +32), **rounded as the unit is shown** (2 decimals in °C, 1 in °F, a half up: `round_shown`, not `to_unit`, whose `Math.round(x * 10) / 10`
-  gives 98.1 for 98.15). The line, its label, the aria text and the axis maximum all use this rounded H (`thermal_position`: where it is on the chart's Celsius axis). m is never drawn or labelled.
-  Nothing is stored, queued or sent: it is computed at every draw from `state.graph_days` (ISO date -> Celsius, peak, day of the cycle, stamp; `state.graph_data`, the curve, is keyed by ISO date too). Both are filled
+  gives 98.1 for 98.15). The line, its label, the aria text and the axis maximum all use this rounded H. m is never drawn or labelled.
+  Nothing is stored, queued or sent: it is computed at every draw from `state.graph_days` (ISO date -> Celsius, peak, day of the cycle, stamp; `state.graph_data`, the curve, is keyed by ISO date too and holds the account's unit, which is the unit of the y axis, of the line and of the tooltip). Both are filled
   by `graph_preparation_data` from the same value, so the average is made of exactly the points of the curve: only the days of the cycle as `cycle_span` gives it (a pause ends it), and no
   temperature on a day marked "not observed" (`charted_temperature`). It is a second dataset flagged `thermal` (dashed, `--thermal` of `css/theme.css`), outside tooltip and legend, its label
-  drawn by a small inline plugin; the axis (`thermal_axis_max`) is raised only when the line is above the highest temperature. The choice is **the account's optional setting `thermalAverage`**
+  drawn by a small inline plugin; the axis (`thermal_axis_max`) is raised, by one offset of the unit, only when the line is above the highest temperature. The choice is **the account's optional setting `thermalAverage`**
   (default `false`, synced across the person's devices): `moncycle_store.setting("thermalAverage")`, read at every draw, and part of `structure_of`, so a change (here or by a sync) draws
   the cycles again. Its box is a `form.setting_form` like the others, shown only with `temperatureTracking` **and** when the server sends `settings.thermalAverage` (an older server, or
   one of the person's own, has none: no box, no key sent, the line off).

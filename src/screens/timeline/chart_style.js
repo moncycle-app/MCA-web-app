@@ -299,7 +299,8 @@ export function tooltip(p) {
 		titleFont: { weight: "bold" }, footerFont: { weight: "normal" },
 		callbacks: {
 			title: (items) => items.length ? [t("timeline.day_number", { n: day_number(items[0].chart, items[0].label) }), date_compact(dates.parse(items[0].label), true)] : [],
-			label: (item) => t("timeline.chart_temperature", { value: format_temperature(item.parsed.y), unit: temperature_unit() }),
+			// the day's Celsius, written in the account's unit (the curve is already in that unit: converting its value again would be wrong)
+			label: (item) => t("timeline.chart_temperature", { value: format_temperature((day_of(item) || {}).temperature), unit: temperature_unit() }),
 			labelColor: (item) => {
 				const colours = colours_at(item.chart, item.dataIndex);
 				return { borderColor: colours.edge, backgroundColor: colours.fill, borderWidth: 1, borderRadius: 5 };

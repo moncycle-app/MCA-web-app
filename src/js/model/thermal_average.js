@@ -66,16 +66,9 @@ export function thermal_line(average, unit = "C") {
 	return unit === "F" ? round_shown(celsius * 9 / 5 + 32, SHOWN_DECIMALS.F) : round_shown(celsius, SHOWN_DECIMALS.C);
 }
 
-// Where the rounded H goes on the chart, which plots Celsius: H itself in Celsius, else the Celsius of the rounded Fahrenheit H (not rounded
-// again, so that the line is drawn exactly at the value its label gives).
-export function thermal_position(average, unit = "C") {
-	const line = thermal_line(average, unit);
-	if (line === null) return null;
-	return unit === "F" ? (line - 32) * 5 / 9 : line;
-}
-
-// The suggested top of the axis (Celsius) for a line at `line` over temperatures whose highest is `top`: the line plus one offset of headroom for
-// its label when the line is above `top`, else undefined (the axis keeps its own range).
-export function thermal_axis_max(line, top) {
-	return line > top ? line + OFFSET_CELSIUS : undefined;
+// The suggested top of the axis for a line at `line` over temperatures whose highest is `top`, both in `unit` (the chart plots the account's
+// unit): the line plus one offset of headroom for its label (0.3 in Celsius, 0.54 in Fahrenheit) when the line is above `top`, else undefined
+// (the axis keeps its own range).
+export function thermal_axis_max(line, top, unit = "C") {
+	return line > top ? line + offset_in(unit) : undefined;
 }
