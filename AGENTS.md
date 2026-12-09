@@ -53,7 +53,7 @@ jQuery has been removed from the project (no dependency, no `<script>`, no `src/
     `base` = the server's revision (another 412 updates the conflict: no automatic retry), `keep_server(dates)` drops it and takes the
     server's day. The timeline links to `screens/conflicts/` ("N days to check"), which groups the days (cycle, else month), draws only
     the open group a page at a time, and asks one confirmation for a choice on many days.
-  - **Cycles are objects of their own** (`Cycle` of the API: id, `startDate`, `title`, `comment`, a type `method` / `temperatureTracking`,
+  - **Cycles are objects of their own** (`Cycle` of the API: id, `startDate`, `comment` (the "note" of the cycle; a cycle has no title), a type `method` / `temperatureTracking`,
     `finished`, `revision`). `cycles` of `timeline_sync` comes whole and replaces the copy's (`merge_cycles`), but for what this device changed
     and has not sent, or has to check; the account's `allCyclesFirstDay` is their `startDate`. The local twin of the server (`recompute_cycles`,
     `place_days`) places the days in these cycles; a day written with `cycleFirstDay` makes or unmakes its cycle in the copy (`days_to_cycles`:
@@ -63,8 +63,19 @@ jQuery has been removed from the project (no dependency, no `<script>`, no `src/
     `cycleFirstDay` as the cycles are. A 412 is a cycle to check (`same_cycle`: texts in their stored form, `revision`, the clocks and `finished`
     set aside; `keep_mine_cycles` sends what differs over the server's revision, `keep_server_cycles`); `cycle_exists`, `cycle_finished`,
     `not_found` and `stale_write` drop the change, read the cycles again and emit `cycle_failed`, which the timeline explains
-    (`screens/timeline/cycle_editor.js`). A day write refused `409 cycle_has_content` (the day starts a cycle with a title or a comment) is
-    dropped and the user is told to delete the cycle first; the day form does not even send it when the copy knows the texts.
+    (`screens/timeline/cycle_actions.js`). A write of a day that deletes its cycle ("new cycle" unticked, the day cleared) is asked first
+    (`confirm`); when the copy knows a comment, `release_cycle` queues a **release** (`POST /cycle/{id}` `{comment: ""}`, which moves no day
+    revision) sent before the day, whose write then deletes the cycle; the day waits while its release has not gone. A 409
+    `cycle_has_content` (a comment written elsewhere meanwhile) is dropped and said, the notice opens the cycle's options.
+    **The options of a cycle** (its heading, or its "⋯"): its days by kind and how much of it is filled in (`cycle_stats.js`: no other figure),
+    then its actions (`cycle_actions.js`, forms filled when the options open): its note, its first day moved within `start_bounds` (the first
+    cycle has no lower bound), its deletion (only the cycle goes: the question says where its days go), and, for a finished cycle, its days
+    left to fill in marked "not observed" (`queue_not_observed`: each day kept as it is), then its exports. **The note** shows under the
+    heading (a `textarea` that reads as text, `form.cycle_note`): a focus edits it, leaving it saves it, Escape gives it back; the timeline
+    is not drawn again while it is edited (`note_editing`), and a sync updates it in place (`refresh_cycle_notes`, the comment is not part of
+    `structure_of`). **The heading** says "de Nj" when every day is filled in, "– Nj à renseigner" (`--yellow-ink`) otherwise, and "à auj."
+    for the cycle under way; it is drawn again when a day of the cycle changes (`refresh_cycle_heading`). The type of a cycle is changed in
+    the settings only (the current cycle follows the account's).
     **Each cycle is shown in its own type** (`moncycle_store.type_at(date)`: its cycle's, else the account's): the parts `pas_*` of the
     markup are hidden cycle by cycle (`hide_method_parts`), the day form shows the parts of the day's cycle (`show_form_parts`). After
     `POST /account`, `meta.currentCycleUpdated` is read again (`reload_cycle`).
@@ -77,7 +88,7 @@ jQuery has been removed from the project (no dependency, no `<script>`, no `src/
   - It holds no text and draws nothing: `screens/timeline/timeline.js` (the timeline) listens to its events (`changed`, `status`, `sent`, `failed`, `conflicts`, `cycle_failed`).
     `settings.js` only loads it, so that a 401 ends the session there too, and asks for a sync after a change.
   - Bump `moncycle_store.schema` when what is stored changes shape: copies of another schema are dropped (the queues and the
-    conflicts are kept when the older shape can still be sent: schemas 8, 9 and 10 today). An update of the app
+    conflicts are kept when the older shape can still be sent: schemas 8 to 11 today; the title of a cycle of schema 11 is dropped). An update of the app
     (`moncycle_store.schema`, or the `appVersion` of `server_info`, changes) drops the copy and reloads the page. Neither a build nor a
     commit is in `server_info`: a server update that keeps `APP_VERSION` does not reach a page that is open.
   - Exports are fetched and saved as a blob (`moncycle_store.download()`): the API answers its errors in JSON.

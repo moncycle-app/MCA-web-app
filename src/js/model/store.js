@@ -58,7 +58,7 @@ import { day_number, cycle_of, set_member, place_days, account_setting, SETTING_
 export const moncycle_store = {
 
 	// Bump it when what is kept in localStorage changes shape: the copy of the versions before is dropped.
-	schema : 11,
+	schema : 12,
 	// The public demo accounts: ACCOUNT_DEMO_IDS of constants.php, change both. Whoever is on one is no one who has an
 	// account yet: the sign-up and the sign-in pages do not send them back to the app.
 	demo_user_ids : [2, 3],
@@ -129,7 +129,7 @@ export const moncycle_store = {
 	**           server, "server": by the answer to one of our writes, "local": by a write of the user); `cycles`: the list of cycles changed
 	**   sent    {date}                      the server has taken the write of that day
 	**   failed  {date, message, issues, code, cycle}   the server refused a write of a day for good: the change is dropped (`cycle`: the
-	**           cycle of a 409 cycle_has_content, a day that starts a cycle with a title or a comment)
+	**           cycle of a 409 cycle_has_content, a day that starts a cycle with a comment)
 	**   cycle_failed {id, code, message, details}   the server refused a write of a cycle for good: the change is dropped, the cycles read again
 	**   conflicts {count, dates, cycles}    the days and cycles to check changed (dates, cycles: the ones that changed)
 	** ====================================================================== */
@@ -284,10 +284,11 @@ export const moncycle_store = {
 		if (stamp === null || stamp.split("/")[0] != String(moncycle_store.schema)) {
 			// What the user did offline can still be sent: the queue of schema 8 only differs by the FertilityCare note, the one of
 			// schema 9 by the revision its entries were based on (none: they are sent without If-Match, as that version did), the one of
-			// schema 10 not at all (schema 11 adds the cycles).
+			// schema 10 not at all (schema 11 adds the cycles), the one of schema 11 by the title of a cycle, which the API no longer has.
 			let before = stamp === null ? null : stamp.split("/")[0];
-			moncycle_store.wipe_data(before === "8" || before === "9" || before === "10");
+			moncycle_store.wipe_data(before === "8" || before === "9" || before === "10" || before === "11");
 			if (before === "8") moncycle_store.split_queued_notes();
+			if (before === "11") moncycle_store.drop_cycle_titles();
 			stamp = null;
 		}
 
@@ -329,6 +330,29 @@ export const moncycle_store = {
 			event.preventDefault();
 			event.returnValue = "";
 		});
+	},
+
+	// The changes of cycles of schema 11 without the title of a cycle (gone from the API, which refuses an unknown field), in the queue and
+	// in the cycles to check.
+	drop_cycle_titles : function () {
+		let untitled = function (cycle) {
+			if (cycle && typeof cycle === "object") delete cycle.title;
+			return cycle;
+		};
+		moncycle_store.pending_cycles.forEach(function (entry) {
+			untitled(entry);
+			untitled(entry.fields);
+		});
+		// a change of the title alone changes nothing any more
+		moncycle_store.pending_cycles = moncycle_store.pending_cycles.filter(function (entry) {
+			return entry.op != "update" || Object.keys(entry.fields || {}).length > 0;
+		});
+		moncycle_store.write(moncycle_store.keys.pending_cycles, moncycle_store.pending_cycles);
+		Object.values(moncycle_store.cycle_conflicts).forEach(function (conflict) {
+			untitled(conflict.local);
+			untitled(conflict.server);
+		});
+		moncycle_store.write(moncycle_store.keys.cycle_conflicts, moncycle_store.cycle_conflicts);
 	},
 
 	// The days of the queue in the shape of the API: a day written by schema 8 has its FertilityCare note packed.
@@ -529,15 +553,15 @@ export const moncycle_store = {
 		moncycle_store.local_serial += 1;
 		return "local-" + Date.now().toString(36) + "-" + moncycle_store.local_serial;
 	},
-	// A cycle made here: the account's type (a new cycle takes it), no title nor comment.
+	// A cycle made here: the account's type (a new cycle takes it), no comment.
 	new_cycle : function (start, last_write_client_utc) {
 		let account = moncycle_store.account || {};
-		return {id : moncycle_store.local_id(), startDate : start, title : null, comment : null, method : account.method === "fertilityCare" ? "fertilityCare" : "cervicalMucus",
+		return {id : moncycle_store.local_id(), startDate : start, comment : null, method : account.method === "fertilityCare" ? "fertilityCare" : "cervicalMucus",
 			temperatureTracking : !!account.temperatureTracking, finished : false, revision : 0, lastWriteClientUtc : last_write_client_utc || null, lastWriteDb : null};
 	},
 	// The cycle a create of the queue stands for.
 	cycle_of_create : function (entry) {
-		return {id : entry.id, startDate : entry.startDate, title : stored_cycle_text(entry.title), comment : stored_cycle_text(entry.comment), method : entry.method,
+		return {id : entry.id, startDate : entry.startDate, comment : stored_cycle_text(entry.comment), method : entry.method,
 			temperatureTracking : !!entry.temperatureTracking, finished : false, revision : 0, lastWriteClientUtc : entry.lastWriteClientUtc || null, lastWriteDb : null};
 	},
 	// The list of cycles goes in the copy, newest first; the account's list of first days is theirs.
@@ -574,7 +598,8 @@ export const moncycle_store = {
 			if (day && day.cycleFirstDay && !there) list.push(moncycle_store.new_cycle(date, day.lastWriteClientUtc));
 			else if (!(day && day.cycleFirstDay) && there) {
 				list = list.filter(function (cycle) { return cycle !== there; });
-				moncycle_store.drop_cycle_change(there.id);
+				// (a release stays: it empties the comment that would make the server refuse the write of the day)
+				if ((moncycle_store.cycle_change(there.id) || {}).op != "release") moncycle_store.drop_cycle_change(there.id);
 			}
 			moncycle_store.set_member(moncycle_store.account.allObservationPausedDates, date, !!(day && day.observationPaused));
 		});
@@ -732,7 +757,7 @@ export const moncycle_store = {
 		let changed = Object.assign({}, cycle);
 		CYCLE_CONTENT.forEach(function (key) {
 			if (fields[key] === undefined || fields[key] === null) return;
-			changed[key] = key === "title" || key === "comment" ? stored_cycle_text(fields[key]) : fields[key];
+			changed[key] = key === "comment" ? stored_cycle_text(fields[key]) : fields[key];
 		});
 		return changed;
 	},
@@ -752,12 +777,12 @@ export const moncycle_store = {
 		let cycle = moncycle_store.new_cycle(start, last_write_client_utc);
 		moncycle_store.set_cycles(moncycle_store.cycles.concat([cycle]));
 		moncycle_store.cycles_touched[cycle.id] = true;
-		moncycle_store.put_cycle_change({id : cycle.id, op : "create", startDate : start, title : "", comment : "", method : cycle.method, temperatureTracking : cycle.temperatureTracking, lastWriteClientUtc : cycle.lastWriteClientUtc});
+		moncycle_store.put_cycle_change({id : cycle.id, op : "create", startDate : start, comment : "", method : cycle.method, temperatureTracking : cycle.temperatureTracking, lastWriteClientUtc : cycle.lastWriteClientUtc});
 		moncycle_store.cycles_changed(moncycle_store.cycles_to_days([start]), "local");
 		moncycle_store.send_then_sync();
 		return {id : cycle.id};
 	},
-	// A change of a cycle (POST /api/v3/cycle/{id}, partial): `fields` holds what changed (startDate, title, comment: "" empties it, method,
+	// A change of a cycle (POST /api/v3/cycle/{id}, partial): `fields` holds what changed (startDate, comment: "" empties it, method,
 	// temperatureTracking). `base` is the revision the change is based on (the one the cycle had when its form opened; the copy's when not
 	// given): a change written over another keeps the first one's. Returns {ok}, {exists: id} when the new first day starts another cycle,
 	// or {} when the cycle cannot be changed here.
@@ -820,16 +845,43 @@ export const moncycle_store = {
 		return true;
 	},
 
+	// A day that stops starting its cycle (its box unticked, or the day cleared) deletes that cycle, the user having been asked: the server
+	// does it with the write of the day, unless the cycle has a comment (409 cycle_has_content). The comment is then emptied first, a change
+	// of its own (`release`: POST /api/v3/cycle/{id} {comment: ""}), which moves no revision of a day, so that the write of the day, sent
+	// after it, is still based on what the server holds. Call it before queueing the day. Returns whether a release was queued.
+	release_cycle : function (date, last_write_client_utc) {
+		let cycle = moncycle_store.cycle_starting(date);
+		if (!cycle || stored_cycle_text(cycle.comment) === null || moncycle_store.is_local_id(cycle.id) || moncycle_store.cycle_conflicts[cycle.id]) return false;
+		let entry = moncycle_store.cycle_change(cycle.id);
+		if (entry && entry.op == "delete") return false;
+		let base = entry ? entry.base : cycle.revision;
+		moncycle_store.put_cycle_change({id : cycle.id, op : "release", base : base, startDate : cycle.startDate, lastWriteClientUtc : last_write_client_utc || null});
+		moncycle_store.cycles_touched[cycle.id] = true;
+		return true;
+	},
+	// The dates whose write waits for the release of their cycle (release_cycle): sent once the comment is emptied.
+	released_dates : function () {
+		return moncycle_store.pending_cycles.filter(function (entry) { return entry.op == "release"; }).map(function (entry) { return entry.startDate; });
+	},
+	// The days of `list` (dates) marked "not observed", each kept as it is otherwise (the first day of a cycle still starts it): the days
+	// left to fill in of a finished cycle, at the user's request. Each is a write of a day like any other.
+	queue_not_observed : function (list, last_write_client_utc) {
+		list.forEach(function (date) {
+			let day = Object.assign({}, moncycle_store.days[date] || moncycle_store.blank_day(date), {dayNotObserved : true, cycleFirstDay : !!moncycle_store.cycle_starting(date)});
+			moncycle_store.queue_day(moncycle_store.body_of_day(day, last_write_client_utc));
+		});
+	},
+
 	// The request of a change of a cycle. A text is sent as typed (the server cleans it, its answer is the stored form).
 	send_cycle : function (entry) {
 		let headers = Number.isInteger(entry.base) && entry.base > 0 ? {"If-Match" : '"' + entry.base + '"'} : {};
 		if (entry.op == "create") {
 			let body = {startDate : entry.startDate, lastWriteClientUtc : entry.lastWriteClientUtc || undefined};
-			if (stored_cycle_text(entry.title) !== null) body.title = entry.title;
 			if (stored_cycle_text(entry.comment) !== null) body.comment = entry.comment;
 			return moncycle_store.request_answer("POST", moncycle_config.api_url("/cycle"), body);
 		}
 		let url = moncycle_config.api_url("/cycle/" + encodeURIComponent(entry.id));
+		if (entry.op == "release") return moncycle_store.request_answer("POST", url, {comment : "", lastWriteClientUtc : entry.lastWriteClientUtc || undefined}, headers);
 		if (entry.op == "delete") {
 			return moncycle_store.request_answer("DELETE", url + (entry.lastWriteClientUtc ? "?lastWriteClientUtc=" + encodeURIComponent(entry.lastWriteClientUtc) : ""), undefined, headers);
 		}
@@ -890,8 +942,9 @@ export const moncycle_store = {
 			if (newer && (newer.op == "update" || newer.op == "delete") && revision !== null) newer.base = revision;
 			else if (!newer && data) {
 				let shown = moncycle_store.cycle_by_id(entry.id);
+				// (a cycle gone from the copy meanwhile, unmade by the write of its first day, is not brought back)
 				if (shown && shown.startDate !== data.startDate) dates = [shown.startDate, data.startDate];
-				moncycle_store.set_cycles(moncycle_store.cycles.filter(function (other) { return other !== shown; }).concat([data]));
+				if (shown) moncycle_store.set_cycles(moncycle_store.cycles.filter(function (other) { return other !== shown; }).concat([data]));
 			}
 		}
 		else moncycle_store.cycles_touched[entry.id] = true;
@@ -908,7 +961,7 @@ export const moncycle_store = {
 	cycle_mismatch : function (entry, current) {
 		let latest = moncycle_store.cycle_change(entry.id) || entry;
 		moncycle_store.drop_cycle_change(entry.id);
-		let mine = latest.op == "delete" ? null : moncycle_store.cycle_by_id(entry.id);
+		let mine = latest.op == "delete" || latest.op == "release" ? null : moncycle_store.cycle_by_id(entry.id);
 		if (mine && same_cycle(mine, current)) {
 			moncycle_store.take_server_cycle(current, entry.id);
 			moncycle_store.emit_status();
@@ -1021,7 +1074,7 @@ export const moncycle_store = {
 			let conflict = moncycle_store.cycle_conflicts[cycle.id];
 			if (conflict) return conflict.local;
 			let entry = moncycle_store.cycle_change(cycle.id);
-			if (entry && entry.op == "delete") return null;
+			if (entry && (entry.op == "delete" || entry.op == "release")) return null;
 			if (mine[String(cycle.id)]) return mine[String(cycle.id)];
 			if (entry && entry.op == "update") return moncycle_store.cycle_with(cycle, entry.fields);
 			// (sent since the request left and gone from the copy: deleted here)
@@ -1065,8 +1118,7 @@ export const moncycle_store = {
 	// the longest comment the day form takes (index.html, maxlength of #from_com); the server's own limit
 	// (limits.dayCommentMaxChars of server_info, read by check_version; 512 until it is known)
 	comment_max_chars : 512,
-	// the longest title and comment of a cycle (limits.cycleTitleMaxChars, cycleCommentMaxChars of server_info; these until it is known)
-	cycle_title_max_chars : 128,
+	// the longest comment of a cycle (limits.cycleCommentMaxChars of server_info; this until it is known)
 	cycle_comment_max_chars : 1024,
 
 	// The POST /api/v3/day/{date} body that makes the server hold a day of the copy as it is, so that a write can change one
@@ -1204,8 +1256,10 @@ export const moncycle_store = {
 
 		let sending = {};  // the dates on their way: one write of a day at a time
 		let fatal = null;  // the end of the session
+		// (a day whose cycle's release did not go waits for it: sent before it, it would be refused and dropped)
+		let held_back = moncycle_store.released_dates();
 		const next = function () {
-			return Object.keys(moncycle_store.pending).find(function (date) { return !(date in failed) && !(date in sending); });
+			return Object.keys(moncycle_store.pending).find(function (date) { return !(date in failed) && !(date in sending) && !held_back.includes(date); });
 		};
 		const worker = async function () {
 			while (!stop && !fatal) {
@@ -1436,7 +1490,7 @@ export const moncycle_store = {
 	},
 	// The server refused a write for good (the day it was given cannot be stored): the change is dropped,
 	// the page is told why, and the day is downloaded again: the server holds something else than the copy.
-	// 409 cycle_has_content: the write would have deleted the cycle that starts on the day, which has a title or a comment (details.cycle):
+	// 409 cycle_has_content: the write would have deleted the cycle that starts on the day, which has a comment (details.cycle):
 	// the cycle is back in the copy, and the page says why (the user deletes the cycle first); it is no failure of the sync.
 	rejected : function (date, entry, error) {
 		if (moncycle_store.pending[date] === entry) {
@@ -1529,7 +1583,6 @@ export const moncycle_store = {
 			let comment_max = info.limits && info.limits.dayCommentMaxChars;
 			if (Number.isInteger(comment_max) && comment_max > 0) moncycle_store.comment_max_chars = comment_max;
 			let limits = info.limits || {};
-			if (Number.isInteger(limits.cycleTitleMaxChars) && limits.cycleTitleMaxChars > 0) moncycle_store.cycle_title_max_chars = limits.cycleTitleMaxChars;
 			if (Number.isInteger(limits.cycleCommentMaxChars) && limits.cycleCommentMaxChars > 0) moncycle_store.cycle_comment_max_chars = limits.cycleCommentMaxChars;
 			let stamp = [moncycle_store.schema, info.appVersion, (moncycle_store.webapp_version || {}).version].join("/");
 			let known = device.storage.getItem(moncycle_store.keys.version);

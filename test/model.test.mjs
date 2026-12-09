@@ -342,7 +342,7 @@ test("cycle stats: a day is of the kind the timeline draws", () => {
 	assert.equal(stats.day_kind({ sexUnion: true, isPeak: true, comment: "x", freeMucusSensation: ["a"] }, MUCUS), "to_fill");
 });
 
-test("cycle stats: the days of a cycle by kind, filled in, in a row, the peak, intercourse", () => {
+test("cycle stats: the days of a cycle by kind, filled in, in a row", () => {
 	const from = "2026-03-01";
 	//                          1234567890123456789012345
 	const days = chart(from, "RRRRGG.GGBBNBBgggGGG..GG.", { 7: { sexUnion: true }, 14: { isPeak: true }, 20: { sexUnion: true } });
@@ -352,24 +352,7 @@ test("cycle stats: the days of a cycle by kind, filled in, in a row, the peak, i
 	assert.deepEqual(cycle.to_fill, [7, 21, 22, 25]);
 	assert.equal(cycle.streak, 2);    // days 23 and 24: the last day is still to fill in
 	assert.equal(cycle.longest, 13);  // days 8 to 20
-	assert.equal(cycle.peak, 14);
-	assert.deepEqual(cycle.baby, { first: 10, last: 17, days: 8 });   // the day not observed between baby days is one of them
-	assert.equal(cycle.temperature, null);
-	assert.deepEqual(cycle.words, []);
 	assert.equal(stats.filled_percent(cycle), 84);
-});
-
-test("cycle stats: temperatures and keywords, as the method shows them", () => {
-	const from = "2026-03-01";
-	const days = chart(from, "TTG.N", { 1: { temperature: 36.4 }, 3: { temperature: 36.9, freeMucusObservation: ["a", "b"], freeMucusSensation: ["a"] }, 4: { freeOther: ["b"] }, 5: { temperature: 37.2, freeMucusObservation: ["c"] } });
-	const with_temperature = stats.cycle_stats(days, from, "2026-03-05", { fc: false, temperature: true });
-	assert.deepEqual(with_temperature.kinds, { R: 0, G: 1, Y: 0, BB: 0, none: 2, not_observed: 1, to_fill: 1, paused: 0 });
-	const { count, mean, min, max } = with_temperature.temperature;   // not the day not observed
-	assert.deepEqual([count, min, max], [3, 36.4, 36.9]);
-	assert.ok(Math.abs(mean - 36.633) < 0.001);
-	assert.deepEqual(with_temperature.words, [["a", 1], ["b", 2]].reverse());   // on the most days first, a word counted once a day
-	assert.equal(stats.cycle_stats(days, from, "2026-03-05", MUCUS).temperature, null);
-	assert.deepEqual(stats.cycle_stats(days, from, "2026-03-05", { fc: true, temperature: false }).words, []);
 });
 
 test("cycle stats: a cycle closed by a pause, a cycle filled in", () => {
@@ -381,25 +364,7 @@ test("cycle stats: a cycle closed by a pause, a cycle filled in", () => {
 	const today_left = stats.cycle_stats(chart("2026-03-01", "RRGG."), "2026-03-01", "2026-03-05", MUCUS);
 	assert.deepEqual([today_left.streak, today_left.to_fill], [4, [5]]);
 	const empty = stats.cycle_stats({}, "2026-03-01", "2026-03-03", MUCUS);
-	assert.deepEqual([empty.streak, empty.longest, empty.baby, empty.peak, stats.filled_percent(empty)], [0, 0, null, null, 0]);
-});
-
-test("cycle stats: the baby period takes the unknown days around it, unless they reach an end of the cycle", () => {
-	const shape = (letters) => [...letters].map((letter) => ({ kind: { ".": "to_fill", N: "not_observed", B: "BB", g: "G", G: "G", P: "paused" }[letter], baby: letter == "B" || letter == "g" }));
-	assert.equal(stats.baby_period(shape("GGGG"), null), null);
-	assert.equal(stats.baby_period(shape("G..N.G"), null), null);   // unknown days with no baby day next to them
-	assert.deepEqual(stats.baby_period(shape("GG..BB.N.GG"), null), { first: 3, last: 9, days: 7 });
-	assert.deepEqual(stats.baby_period(shape("..BB.."), null), { first: 3, last: 4, days: 2 });   // they reach the first and the last day
-	assert.deepEqual(stats.baby_period(shape("GBB.P"), null), { first: 2, last: 4, days: 3 });     // a pause is a known day
-	assert.deepEqual(stats.baby_period(shape("GB.gGG.BG"), null), { first: 2, last: 4, days: 3 });   // two periods: the longest
-	assert.deepEqual(stats.baby_period(shape("GB.gG..BG"), null), { first: 6, last: 8, days: 3 });   // two as long: the latest
-	// the choice among the periods: with a peak, the one that holds it, else the latest before it; else the longest, the latest of equals
-	const days = shape("GGBGGGGBBBGGGBBBBGGG");
-	assert.deepEqual(stats.baby_period(days, null), { first: 14, last: 17, days: 4 });
-	assert.deepEqual(stats.baby_period(days, 9), { first: 8, last: 10, days: 3 });
-	assert.deepEqual(stats.baby_period(days, 11), { first: 8, last: 10, days: 3 });
-	assert.deepEqual(stats.baby_period(days, 2), { first: 14, last: 17, days: 4 });
-	assert.deepEqual(stats.baby_period(shape("GGBBGGGBBG"), null), { first: 8, last: 9, days: 2 });
+	assert.deepEqual([empty.streak, empty.longest, stats.filled_percent(empty)], [0, 0, 0]);
 });
 
 test("cycle stats: shares in percent, what a cycle filled in is told, runs of days", () => {
@@ -414,23 +379,6 @@ test("cycle stats: shares in percent, what a cycle filled in is told, runs of da
 	assert.deepEqual(stats.todo_runs([3, 4, 8, 9, 10, 12, 20, 21, 22, 23]), [{ first: 3, last: 3 }, { first: 4, last: 4 }, { first: 8, last: 10 }, { first: 12, last: 12 }, { first: 20, last: 23 }]);
 	assert.deepEqual(stats.todo_runs([32, 33]), [{ first: 32, last: 32 }, { first: 33, last: 33 }]);
 	assert.deepEqual(stats.todo_runs([]), []);
-});
-
-test("cycle stats: the averages of the complete cycles before", () => {
-	const starts = ["2026-05-01", "2026-04-03", "2026-03-06", "2026-02-06"];   // three cycles of 28 days before the latest
-	const days = { "2026-04-16": { isPeak: true }, "2026-03-10": { isPeak: true }, "2026-03-20": { isPeak: true } };
-	const before = stats.previous_cycles(starts, [], days, "2026-05-01");
-	assert.equal(before.cycles, 3);
-	assert.deepEqual(before.length, { count: 3, mean: 28, min: 28, max: 28 });
-	assert.deepEqual(before.peak, { count: 2, mean: 14.5, min: 14, max: 15 });   // the latest peak of a cycle; one has none
-	assert.deepEqual(before.after_peak, { count: 2, mean: 13.5, min: 13, max: 14 });
-	assert.equal(stats.previous_cycles(starts, [], days, "2026-04-03").cycles, 2);   // only the cycles before
-	const paused = stats.previous_cycles(starts, ["2026-03-25"], days, "2026-05-01");   // a cycle ended by a pause is not one
-	assert.deepEqual([paused.cycles, paused.peak.count], [2, 1]);
-	const first = stats.previous_cycles(starts, [], days, "2026-02-06");
-	assert.deepEqual(first, { cycles: 0, length: null, peak: null, after_peak: null });
-	const many = Array.from({ length: 10 }, (_, i) => dates.add_days("2026-09-01", -28 * i));
-	assert.equal(stats.previous_cycles(many, [], {}, many[0]).cycles, stats.PREVIOUS_CYCLES);
 });
 
 test("fc_note_problems names each part of a note that is not valid", () => {

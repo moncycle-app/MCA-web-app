@@ -21,11 +21,11 @@ import { by_id, delegate, display, el, show } from "../../js/core/dom.js";
 import { blank_day, day_from_api } from "../../js/model/day.js";
 import { constante_from_api, cycle_line_length, cycle_of, cycle_span, structure_of } from "../../js/model/cycles.js";
 import { description_from_api } from "../../js/model/descriptions.js";
-import { bind_desc_add_forms, bulk_show_hide, bulk_submit_menu, close_menu, fc_note2form, go_blank_or_empty, open_menu, refresh_day, submit_menu, suppr_day_timeline } from "./day_form.js";
+import { bind_desc_add_forms, bulk_show_hide, bulk_submit_menu, close_menu, fc_note2form, go_blank_or_empty, open_menu, refresh_day, submit_menu, delete_day } from "./day_form.js";
 import { cycle2graph, graph_preparation_data, graph_update } from "./chart_view.js";
 import { cycle2recap, day_timeline2recap } from "./recap_view.js";
 import { close_cycle_options, cycle2timeline, day_timeline2timeline, new_cycle_form, has_temperature_at, hide_method_parts, draw_peak_marks } from "./cycle_view.js";
-import { cycle_failed, open_cycle_editor, setup_cycle_editor, show_cycle_has_content } from "./cycle_editor.js";
+import { cycle_failed, note_editing, refresh_cycle_notes, setup_cycle_actions, show_cycle_has_content } from "./cycle_actions.js";
 import { state, reset_state } from "./state.js";
 
 // the sentence of a refused or failed export (the API's own words are English)
@@ -62,11 +62,7 @@ function start_timeline(ctx) {
 	];
 	const signal = ctx.signal;
 	delegate(document, "click", ".cycle_options a", download_export, {signal});
-	delegate(document, "click", ".cycle_edit_button", function (event, button) {
-		const cycle = moncycle_store.cycle_starting(button.dataset.start);
-		if (cycle) open_cycle_editor(cycle.id);
-	}, {signal});
-	setup_cycle_editor(signal);
+	setup_cycle_actions(signal);
 	// the options of a cycle close on a tap anywhere but on its title and options, and on Escape
 	document.addEventListener("click", function (event) {
 		if (state.cycle_title_opened !== null && !event.target.closest(".cycle_head")) close_cycle_options();
@@ -85,7 +81,7 @@ function start_timeline(ctx) {
 		field.addEventListener("change", submit_menu);
 	});
 	by_id("form_fc").addEventListener("keyup", fc_note2form);
-	by_id("jour_form_suppr").addEventListener("click", suppr_day_timeline);
+	by_id("day_form_delete").addEventListener("click", delete_day);
 	// the FertilityCare note sticks just under the day form's header, whose height changes (a wrapped line, the bulk form)
 	const header_size = new ResizeObserver(() => by_id("jour_form").style.setProperty("--jf-head", by_id("jour_form_header").offsetHeight + "px"));
 	header_size.observe(by_id("jour_form_header"));
@@ -201,7 +197,8 @@ export function rebuild() {
 }
 
 // What happened to the copy: the days that changed are drawn again, and the cycles when their
-// structure moved (at once, or when the day form is closed if it is open).
+// structure moved (at once, or when the day form is closed, or the note of a cycle left, if one is being edited); the notes of the cycles follow
+// the copy without drawing the cycles again.
 export function store_changed(change) {
 	if (change.descriptions) state.description = moncycle_store.all_descriptions().map(description_from_api);
 	if (!moncycle_store.account) return;
@@ -211,10 +208,11 @@ export function store_changed(change) {
 	}
 	if (change.account || change.cycles || change.source == "sync") {
 		state.page_needs_reload = structure_of(moncycle_store.account, moncycle_store.cycles) !== state.structure;
-		if (state.page_needs_reload && state.menu_opened_date === null) {
+		if (state.page_needs_reload && state.menu_opened_date === null && !note_editing()) {
 			rebuild();
 			return;
 		}
+		refresh_cycle_notes();
 		// the cycles stay as drawn: only the header (the nickname) can have changed
 		if (!state.page_needs_reload) show_header();
 	}
@@ -232,7 +230,7 @@ export function day_sent(detail) {
 }
 
 export function day_failed(detail) {
-	// the write would have deleted a cycle that has a title or a comment: the user deletes the cycle first
+	// the write would have deleted a cycle that has a note (written elsewhere meanwhile): the user deletes the cycle from its options
 	if (detail.code === "cycle_has_content" && detail.cycle) show_cycle_has_content(detail.cycle);
 	if (detail.date != state.menu_opened_date && Object.keys(moncycle_store.pending).length > 0) return;
 	display(by_id("jour_form_saving"), false);

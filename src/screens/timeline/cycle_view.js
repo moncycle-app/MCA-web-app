@@ -15,14 +15,14 @@ import { moncycle_config } from "../../js/core/config.js";
 import { moncycle_store } from "../../js/model/store.js";
 import * as dates from "../../js/model/dates.js";
 import { t, t_map, t_node, format_number } from "../../js/core/i18n.js";
-import { date_compact, temperature_unit, format_temperature } from "../../js/model/format.js";
-import { to_unit, heat as temperature_heat } from "../../js/model/temperature.js";
+import { date_compact, format_temperature } from "../../js/model/format.js";
+import { heat as temperature_heat } from "../../js/model/temperature.js";
 import { by_id, el, display } from "../../js/core/dom.js";
-import { counter_days, cycle_heading, nfp_method_from_api, peak_follow_days, type_name } from "../../js/model/cycles.js";
-import { cycle_stats, fill_level, filled_percent, percent, previous_cycles, todo_runs } from "../../js/model/cycle_stats.js";
+import { counter_days, nfp_method_from_api, peak_follow_days, type_name } from "../../js/model/cycles.js";
+import { cycle_stats, fill_level, filled_percent, percent, todo_runs } from "../../js/model/cycle_stats.js";
 import { description_cell } from "./recap_view.js";
-import { open_menu } from "./day_form.js";
-import { show_cycle_exists } from "./cycle_editor.js";
+import { close_menu, open_menu } from "./day_form.js";
+import { cycle_actions_box, cycle_note_node, fill_cycle_actions, show_cycle_exists } from "./cycle_actions.js";
 import { state } from "./state.js";
 
 // every element of the page that matches (none is fine: a day can be on one view and not the other)
@@ -44,6 +44,11 @@ export function is_fc_at(date) {
 export function has_temperature_at(date) {
 	return moncycle_store.type_at(date).temperatureTracking;
 }
+// What the type of the cycle of a date shows, as the figures read it (cycle_stats.js): {fc, temperature}
+export function stats_method_at(date) {
+	const nfp_method = nfp_method_at(date);
+	return {fc: nfp_method == 3 || nfp_method == 4, temperature: nfp_method == 1 || nfp_method == 4};
+}
 
 // What the type of a cycle does not have is not shown (the classes pas_mucus, pas_fc... of the markup), cycle by cycle
 export function hide_method_parts() {
@@ -60,33 +65,34 @@ export function show_form_parts(date) {
 	});
 }
 
-// The heading of a cycle: its title (the user's text) when it has one, else "Cycle du 3 mars au 29 mars de 27j", which is then the tooltip.
-export function cycle_heading_node(tag, attrs, key, key_end, start, end, nb) {
-	const made = cycle_title_node(key, key_end, start, end, nb);
-	const heading = el(tag, attrs);
-	const title = cycle_heading(moncycle_store.cycle_starting(dates.str(start)));
-	if (title === null) heading.append(made);
-	else {
-		heading.textContent = title;
-		heading.classList.add("cycle_titled");
-		heading.setAttribute("title", el("span", {}, made).textContent);
-	}
+// The heading of a cycle. A cycle with every day filled in: "Cycle du 3 mars au 29 mars de 27j", its length in green; with days left to fill
+// in: "Cycle du 3 mars au 29 mars – 4j à renseigner", their number in the colour of a day to fill in. The cycle under way ends "à auj." (today).
+// `view` is "timeline" or "recap" (the compact view has its own words). What it is drawn from is kept on it: a day that changes draws it again
+// (refresh_cycle_heading).
+export function cycle_heading_node(tag, attrs, view, start, end, nb) {
+	const heading = el(tag, Object.assign({}, attrs, {"data-start": start, "data-end": end, "data-nb": String(nb), "data-view": view}));
+	fill_cycle_heading(heading);
 	return heading;
 }
-// The comment of a cycle, under its heading (free text: one text node per line), or nothing.
-export function cycle_comment_node(start, css) {
-	const cycle = moncycle_store.cycle_starting(start);
-	if (!cycle || !cycle.comment) return null;
-	return el("p", {class: css, text: cycle.comment});
+const HEADING_KEYS = {
+	timeline: {filled: "timeline.cycle_title", to_fill: "timeline.cycle_title_to_fill", end: "timeline.cycle_title_end", today: "timeline.cycle_title_end_today"},
+	recap: {filled: "timeline.cycle_title_recap", to_fill: "timeline.cycle_title_recap_to_fill", end: "timeline.cycle_title_recap_end", today: "timeline.cycle_title_recap_end_today"},
+};
+function fill_cycle_heading(heading) {
+	const {start, end, nb, view} = heading.dataset;
+	const keys = HEADING_KEYS[view] || HEADING_KEYS.timeline;
+	const stats = cycle_stats(moncycle_store.days, start, end, stats_method_at(start));
+	// the cycle under way: it ends today, and no pause closed it
+	const ongoing = end == dates.str(dates.now()) && !stats.kinds.paused;
+	const left = stats.kinds.to_fill;
+	const end_span = el("span", {class: "cycle_fin", text: t(ongoing ? keys.today : keys.end, {end: date_compact(dates.parse(end), false)})});
+	const nb_span = el("span", {class: left ? "nb_jours nb_to_fill" : "nb_jours", text: String(left || nb)});
+	heading.replaceChildren(t_node(left ? keys.to_fill : keys.filled, {start: date_compact(dates.parse(start), false), end: end_span, nb: nb_span}));
 }
-
-// "Cycle du 3 mars au 29 mars de 27j": the end and the number are elements of their own (the stylesheet colours them)
-export function cycle_title_node(key, key_end, start, end, nb) {
-	const end_span = el("span", {class: "cycle_fin", text: t(key_end, {end: date_compact(end, false)})});
-	const nb_span = el("span", {class: "nb_jours", text: String(nb)});
-	return t_node(key, {start: date_compact(start, false), end: end_span, nb: nb_span});
+// The headings of the cycle that starts on `start`, drawn again from the copy (a day of it changed)
+export function refresh_cycle_heading(start) {
+	each(`.title_${start}[data-view]`, fill_cycle_heading);
 }
-
 
 export function new_cycle_form(prepend=true) {
 	if (state.new_cycle_form_active) return;
@@ -174,22 +180,23 @@ export function draw_peak_marks() {
 	});
 }
 
-export function cycle_option(c_date_str, c_end_str, discri) {
+export function cycle_option(c_date_str, c_end_str, view) {
 	let id_suffix = c_date_str.replace("-", "_").replace("-", "_");
 	const options = el("div", {class: `cycle_options c_options_${c_date_str}`});
 	// the grid row of the options goes from 0 to its height (timeline.css), so what is inside sits in a block that can shrink to nothing
-	const c_action = el("div", {class: "cycle_options_inner"});
-	options.append(c_action);
-	// its title, comment, type and first day, and its deletion (cycle_editor.js)
-	c_action.append(el("button", {type: "button", class: "cycle_edit_button", "data-start": c_date_str, text: t("timeline.cycle_edit")}));
+	const inner = el("div", {class: "cycle_options_inner"});
+	options.append(inner);
+	// the figures, then the actions (its note, its first day, its deletion: cycle_actions.js), drawn when the box opens from the copy as
+	// it is then (fill_cycle_stats, fill_cycle_actions), then the exports
+	inner.append(el("div", {class: "cycle_stats", "data-from": c_date_str, "data-to": c_end_str}), cycle_actions_box(c_date_str, view));
 	// the address carries the format, the period and the option; a click fetches the file and saves it (download_export)
-	const nfp_link = el("a", {id: `nfp_but_${id_suffix}_${discri}`, class: "button", href: `${moncycle_config.api_url("/export/nfp")}?from=${c_date_str}&to=${c_end_str}&anonymous=false`, text: t("timeline.but_export_nfp")});
+	const nfp_link = el("a", {id: `nfp_but_${id_suffix}_${view}`, class: "button", href: `${moncycle_config.api_url("/export/nfp")}?from=${c_date_str}&to=${c_end_str}&anonymous=false`, text: t("timeline.but_export_nfp")});
 	const csv_link = el("a", {class: "button", href: `${moncycle_config.api_url("/export/csv")}?from=${c_date_str}&to=${c_end_str}`, text: t("timeline.but_export_csv")});
-	const pdf_link = el("a", {id: `pdf_but_${id_suffix}_${discri}`, class: "button", href: `${moncycle_config.api_url("/export/pdf")}?from=${c_date_str}&to=${c_end_str}&anonymous=false`, text: t("timeline.but_export_pdf")});
-	c_action.append(el("div", {class: "cycle_exports"}, nfp_link, csv_link, pdf_link));
+	const pdf_link = el("a", {id: `pdf_but_${id_suffix}_${view}`, class: "button", href: `${moncycle_config.api_url("/export/pdf")}?from=${c_date_str}&to=${c_end_str}&anonymous=false`, text: t("timeline.but_export_pdf")});
+	inner.append(el("div", {class: "cycle_exports"}, nfp_link, csv_link, pdf_link));
 	// the checkbox applies to every export that can carry the user's identity: the PDF
 	// (name on the chart) and the NFP file (userInformation block). The CSV never does.
-	let anonymous_checkbox = el("input", {type: "checkbox", value: "1", id: `anonymous_${id_suffix}_${discri}`, name: "privacy"});
+	let anonymous_checkbox = el("input", {type: "checkbox", value: "1", id: `anonymous_${id_suffix}_${view}`, name: "privacy"});
 	anonymous_checkbox.addEventListener("change", function () {
 		let anonymous = anonymous_checkbox.checked;
 		[nfp_link, pdf_link].forEach(function (link) {
@@ -204,16 +211,14 @@ export function cycle_option(c_date_str, c_end_str, discri) {
 	let has_untyped = Object.keys(moncycle_store.days).some(function (date) {
 		return date >= c_date_str && date <= c_end_str && (moncycle_store.days[date].freeOther || []).length > 0;
 	});
-	if (has_untyped) c_action.append(el("p", {class: "unknown_type_note", text: t("timeline.unknown_type_note")}));
-	c_action.append(el("div", {class: "cycle_anonymous"}, anonymous_checkbox, el("label", {for: `anonymous_${id_suffix}_${discri}`, class: "label_anonymous_export", text: t("timeline.label_anonymous_export")})));
-	// the figures are drawn when the box opens (fill_cycle_stats), from the days as they are then
-	c_action.append(el("div", {class: "cycle_stats", "data-from": c_date_str, "data-to": c_end_str}));
+	if (has_untyped) inner.append(el("p", {class: "unknown_type_note", text: t("timeline.unknown_type_note")}));
+	inner.append(el("div", {class: "cycle_anonymous"}, anonymous_checkbox, el("label", {for: `anonymous_${id_suffix}_${view}`, class: "label_anonymous_export", text: t("timeline.label_anonymous_export")})));
 	return options;
 }
 
 // --- the figures of a cycle -----------------------------------------------------------------------------------------------------------
 // They read the same everywhere: a number, a share in percent, a number of days, a day of the cycle (short: "J12", "D12"), a run of
-// days ("J12–J17"), and after a figure, in brackets and lighter, what goes with it (a share, a range, the days it is about).
+// days ("J12–J17"), and after a figure, in brackets and lighter, what goes with it (a share, the days it is about).
 const number = (n) => format_number(n);
 const share = (n) => format_number(n / 100, {style: "percent"});
 const days_text = (count) => t("timeline.stats_days", {count: count});
@@ -261,11 +266,12 @@ function kinds_nodes(stats) {
 	return [bar, legend];
 }
 
-// How much of the cycle is filled in and a word about it, then the days still to fill in: a tap on one opens it in the day form
+// How much of the cycle is filled in and a word about it, then the days still to fill in: a tap on one opens it in the day form. A finished
+// cycle can have them all marked "not observed" at once (a form: its period, cycle_actions.js sends it).
 const FILL_MESSAGES = {"95": "timeline.stats_fill_95", "90": "timeline.stats_fill_90", "80": "timeline.stats_fill_80", "60": "timeline.stats_fill_60", "low": "timeline.stats_fill_low"};
 const TODO_SHOWN = 10;
 
-function fill_node(stats, from, ongoing) {
+function fill_node(stats, from, to, ongoing) {
 	const left = stats.kinds.to_fill;
 	const filled = stats.total - left;
 	const rows = el("dl", {class: "stats_rows"});
@@ -289,66 +295,31 @@ function fill_node(stats, from, ongoing) {
 	const more = runs.slice(TODO_SHOWN).reduce((sum, run) => sum + run.last - run.first + 1, 0);
 	if (more) todo.append(el("span", {class: "stats_aside", text: t("timeline.stats_todo_more", {count: more})}));
 	box.append(todo);
+	if (!ongoing) {
+		box.append(el("form", {class: "cycle_not_observed_form", action: "api/v3/day", method: "post"},
+			el("input", {type: "hidden", name: "from", value: from}),
+			el("input", {type: "hidden", name: "to", value: to}),
+			el("input", {type: "hidden", name: "lastWriteClientUtc", value: ""}),
+			el("button", {type: "submit", text: t("timeline.cycle_fill_not_observed", {count: left})})));
+	}
 	return box;
 }
 
-// This cycle beside the complete cycles before it (previous_cycles): its length, its peak day and the days after it; for the cycles before,
-// the mean, then the shortest and the longest, and how many of them have a peak when not all do. A cycle ended by a pause has no length.
-function compare_node(stats, from, fc) {
-	const account = moncycle_store.account || {};
-	const before = previous_cycles(account.allCyclesFirstDay, account.allObservationPausedDates, moncycle_store.days, from);
-	const has_peak = stats.peak !== null || before.peak !== null;
-	// nothing before it and no peak: the length alone, which the title gives
-	if (!before.cycles && !has_peak) return null;
-	const complete = !stats.kinds.paused;
-	const head = el("tr", {}, el("td"), el("th", {scope: "col", text: t("timeline.stats_this_cycle")}));
-	if (before.cycles) head.append(el("th", {scope: "col", text: t("timeline.stats_previous", {count: before.cycles})}));
-	const body = el("tbody");
-	const line = (label, mine, theirs, text, range) => {
-		const row = el("tr", {}, el("th", {scope: "row", text: label}), el("td", {text: mine === null ? t("timeline.stats_none") : text(mine)}));
-		if (before.cycles) {
-			const cell = el("td", {text: theirs ? null : t("timeline.stats_none")});
-			if (theirs) cell.append(...figure(text(Math.round(theirs.mean)), theirs.min != theirs.max ? range(theirs.min, theirs.max) : "", theirs.count < before.cycles ? t("timeline.stats_cycles", {count: theirs.count}) : ""));
-			row.append(cell);
-		}
-		body.append(row);
-	};
-	const days_range = (min, max) => t("timeline.stats_range", {min: number(min), max: number(max)});
-	line(t("timeline.stats_length"), complete ? stats.total : null, before.length, days_text, days_range);
-	if (has_peak) {
-		line(t(fc ? "timeline.stats_peak_fc" : "timeline.stats_peak_mucus"), stats.peak, before.peak, day_text, run_text);
-		line(t(fc ? "timeline.stats_after_peak_fc" : "timeline.stats_after_peak_mucus"), stats.peak !== null && complete ? stats.total - stats.peak : null, before.after_peak, days_text, days_range);
-	}
-	return el("table", {class: "stats_compare"}, el("thead", {}, head), body);
-}
-
-// The figures of one cycle (cycle_stats.js), from the local copy: its days by kind, how much of it is filled in, how it compares with the
-// cycles before it, its baby period, temperatures and keywords. Every figure is text; the keywords are the user's own words
-// and go in as text.
+// The figures of one cycle (cycle_stats.js), from the local copy: its days by kind and how much of it is filled in. Every figure is text.
 function cycle_stats_node(from, to) {
-	const nfp_method = nfp_method_at(from);
-	const fc = nfp_method == 3 || nfp_method == 4;
-	const stats = cycle_stats(moncycle_store.days, from, to, {fc: fc, temperature: nfp_method == 1 || nfp_method == 4});
+	const stats = cycle_stats(moncycle_store.days, from, to, stats_method_at(from));
 	// the cycle under way: it ends today, and no pause closed it
 	const ongoing = to == dates.str(dates.now()) && !stats.kinds.paused;
-	const root = el("div", {class: "cycle_stats_body"}, ...kinds_nodes(stats), fill_node(stats, from, ongoing));
-	const compare = compare_node(stats, from, fc);
-	if (compare) root.append(compare);
-	const rows = el("dl", {class: "stats_rows"});
-	if (stats.baby) stats_row(rows, t("timeline.stats_baby_span"), run_text(stats.baby.first, stats.baby.last), days_text(stats.baby.days));
-	if (stats.temperature) {
-		const degrees = (value) => t("timeline.stats_degrees", {unit: temperature_unit(), value: format_number(to_unit(value), {minimumFractionDigits: 2, maximumFractionDigits: 2})});
-		const {count, mean, min, max} = stats.temperature;
-		stats_row(rows, t("timeline.stats_temperature", {count: count}), t("timeline.stats_mean", {value: degrees(mean)}), min != max ? t("timeline.stats_range", {min: degrees(min), max: degrees(max)}) : "");
-	}
-	if (stats.words.length) stats_row(rows, t("timeline.stats_words"), stats.words.map(([word, days]) => t("timeline.stats_word", {word: word, count: days})).join(", "));
-	root.append(rows);
-	return root;
+	return el("div", {class: "cycle_stats_body"}, ...kinds_nodes(stats), fill_node(stats, from, to, ongoing));
 }
 
 function fill_cycle_stats(options) {
 	const box = options.querySelector(".cycle_stats");
 	if (box) box.replaceChildren(cycle_stats_node(box.dataset.from, box.dataset.to));
+}
+// the figures of the options open, drawn again (their days changed)
+export function refresh_open_cycle_stats() {
+	each(".cycle_options.open", fill_cycle_stats);
 }
 
 // A tap on a cycle's title opens its options (and its ruler in the mini view) under it; a second tap, a tap elsewhere or Escape closes them.
@@ -358,9 +329,22 @@ export function cycle_title_click(event) {
 	close_cycle_options();
 	if (!was_open) {
 		each("#ruler_" + c, (ruler) => display(ruler, true));
-		each(`.c_options_${c}`, (options) => { fill_cycle_stats(options); options.classList.add("open"); });
+		each(`.c_options_${c}`, (options) => {
+			fill_cycle_stats(options);
+			options.querySelectorAll(".cycle_actions").forEach(fill_cycle_actions);
+			options.classList.add("open");
+		});
 		state.cycle_title_opened = c;
 	}
+}
+
+// The options of the cycle that starts on `start`, opened in the view shown, the heading brought into sight (the day form closed first)
+export function open_cycle_options(start) {
+	if (state.menu_opened_date !== null) close_menu();
+	const heading = document.querySelector(`${state.mini_maxi == "mini" ? "#recap" : "#timeline"} .title_${start}`);
+	if (!heading) return;
+	heading.scrollIntoView({block: "start"});
+	if (state.cycle_title_opened != start) heading.click();
 }
 
 export function close_cycle_options() {
@@ -371,18 +355,14 @@ export function close_cycle_options() {
 
 export function cycle2timeline(c, nb, fin) {
 	let c_id = "c-" + c;
-	let c_date = dates.parse(c);
-	let c_end = new Date(fin);
-	let c_title = cycle_heading_node("h2", {class: `title title_${c}`, for: c}, "timeline.cycle_title", "timeline.cycle_title_end", c_date, c_end, nb);
+	let c_title = cycle_heading_node("h2", {class: `title title_${c}`, for: c}, "timeline", c, dates.str(fin), nb);
 	let c_graph = el("div", {class: "graph pas_mucus pas_fc", id: `graph-${c_id}`}, el("canvas", {id: `canvas-${c_id}`}));
 	c_graph.style.display = "none";
 	c_title.addEventListener("click", cycle_title_click);
 	// the title and its options stick together at the top of the page: they open where the title is, however far down the cycle
 	const cycle_box = el("div", {id: c_id, class: "cycle", "data-start": c},
 		el("div", {class: "cycle_head"}, c_title, cycle_option(c, dates.str(fin), "timeline")));
-	const comment = cycle_comment_node(c, "cycle_comment");
-	if (comment) cycle_box.append(comment);
-	cycle_box.append(c_graph, el("div", {class: "cycle_days", id: `days-${c_id}`}));
+	cycle_box.append(cycle_note_node(c), c_graph, el("div", {class: "cycle_days", id: `days-${c_id}`}));
 	return cycle_box;
 }
 

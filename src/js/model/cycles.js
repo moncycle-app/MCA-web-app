@@ -84,13 +84,14 @@ export function constante_from_api(d) {
 	};
 }
 // what the cycles drawn were made from (the layout, the date and temperature formats written in them, the thermal average line of the charts,
-// each cycle's title, comment and type): when the account or the cycles say otherwise, they are drawn again
+// each cycle's type): when the account or the cycles say otherwise, they are drawn again. The note of a cycle is not part of it: it is
+// updated in place (refresh_cycle_notes of the timeline), so that saving it does not draw the whole timeline again.
 export function structure_of(account, cycles) {
-	const own = (cycles || []).map((cycle) => [cycle.startDate, cycle.title, cycle.comment, cycle.method, cycle.temperatureTracking]);
+	const own = (cycles || []).map((cycle) => [cycle.startDate, cycle.method, cycle.temperatureTracking]);
 	return JSON.stringify([account.allCyclesFirstDay, account.allObservationPausedDates, account_setting(account, "timelineAscending"), account_setting(account, "dateOrder"), account_setting(account, "temperatureUnit"), account_setting(account, "thermalAverage"), account.method, account.temperatureTracking, own]);
 }
 
-/* A cycle is an object of its own (`Cycle` of the API: id, startDate, title, comment, method, temperatureTracking, finished, revision). It runs
+/* A cycle is an object of its own (`Cycle` of the API: id, startDate, comment, method, temperatureTracking, finished, revision). It runs
 ** from its startDate to the day before the next cycle's. Each cycle keeps its own type (introduction, section 7): its days are shown in it,
 ** whatever the account's is now; the account's type is the one of a new cycle, and of the days before the first cycle. */
 
@@ -121,28 +122,24 @@ export function cycle_finished(cycles, pauses, cycle) {
 	// (with no later cycle, a pause after its first day is one of its days)
 	return (cycles || []).some((other) => other.startDate > cycle.startDate) || (pauses || []).some((date) => date >= cycle.startDate);
 }
-// The heading of a cycle: the user's title when there is one, else null (the timeline writes its own, "Cycle du 3 mars au 29 mars de 27j").
-export function cycle_heading(cycle) {
-	return cycle && typeof cycle.title === "string" && cycle.title !== "" ? cycle.title : null;
-}
 // A text of a cycle as the server stores it: cleaned ("Texts you send"), null when empty.
 export function stored_cycle_text(text) {
 	const clean = clean_text(text ?? "");
 	return clean === "" ? null : clean;
 }
 // What a cycle holds, as opposed to its identity, its version and when it was written: the fields a user changes.
-export const CYCLE_CONTENT = ["startDate", "title", "comment", "method", "temperatureTracking"];
+export const CYCLE_CONTENT = ["startDate", "comment", "method", "temperatureTracking"];
 // Do two cycles hold the same thing once stored? `id`, `revision`, `lastWriteDb`, `lastWriteClientUtc` and `finished` are set aside, the texts
 // compared in their stored form (the one case a conflict of a cycle needs no one to choose).
 export function same_cycle(a, b) {
 	if (!a || !b) return false;
-	return CYCLE_CONTENT.every((key) => key === "title" || key === "comment" ? stored_cycle_text(a[key]) === stored_cycle_text(b[key]) : a[key] === b[key]);
+	return CYCLE_CONTENT.every((key) => key === "comment" ? stored_cycle_text(a[key]) === stored_cycle_text(b[key]) : a[key] === b[key]);
 }
 // The fields of `mine` that differ from `theirs`, as a POST /cycle/{id} body would carry them ("" empties a text).
 export function cycle_patch(mine, theirs) {
 	const patch = {};
 	CYCLE_CONTENT.forEach((key) => {
-		if (key === "title" || key === "comment") {
+		if (key === "comment") {
 			if (stored_cycle_text(mine[key]) !== stored_cycle_text(theirs[key])) patch[key] = mine[key] ?? "";
 		}
 		else if (mine[key] !== theirs[key]) patch[key] = mine[key];

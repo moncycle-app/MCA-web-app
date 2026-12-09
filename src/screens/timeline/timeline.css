@@ -1268,12 +1268,6 @@
 	flex: 1 1 auto;
 }
 
-.jf_check .note {
-	color: var(--muted);
-	font-size: .8em;
-	vertical-align: super;
-}
-
 #jour_form #ev_counter_start_nb {
 	width: 3.2em;
 	padding: 2px 4px;
@@ -1327,7 +1321,7 @@
 }
 
 /* a .red button of common.css, in red whatever the stamp */
-#jour_form #jour_form_suppr {
+#jour_form #day_form_delete {
 	flex: none;
 	color: var(--red-ink);
 	font-size: .7em;
@@ -1468,40 +1462,6 @@
 	background-color: color-mix(in srgb, var(--hatch-wash) 28%, transparent);
 }
 
-/* this cycle beside the cycles before it */
-.stats_compare {
-	width: 100%;
-	margin-top: 10px;
-	border-collapse: collapse;
-}
-
-.stats_compare :is(th, td) {
-	padding: 2px 0 2px 12px;
-	text-align: right;
-	vertical-align: baseline;
-}
-
-.stats_compare :is(th, td):first-child {
-	padding-left: 0;
-}
-
-.stats_compare thead th {
-	color: var(--muted);
-	font-size: 11px;
-	font-weight: 600;
-	line-height: 1.2;
-}
-
-.stats_compare tbody th {
-	color: var(--muted);
-	font-weight: 400;
-	text-align: left;
-}
-
-.stats_compare tbody td {
-	font-weight: 600;
-}
-
 /* why the note is not valid: one card per part of the notation (its heading, what is wrong, the codes found), under the field; it scrolls
    with the form, so the sticky header stays small */
 .fc_errors {
@@ -1553,98 +1513,102 @@
 	font-weight: 700;
 }
 
-/* --- A cycle of its own (screens/timeline/cycle_editor.js): its title in place of the dates, its comment under the heading, the editor --- */
+/* --- A cycle of its own (screens/timeline/cycle_actions.js): its note under the heading, its actions in its options ------------------- */
 
-/* a title is the user's text: it wraps, it never pushes the "⋯" away */
-.title.cycle_titled {
-	overflow-wrap: anywhere;
+/* the note of a cycle: a text field that reads as the discreet text it holds; a focus makes it a field again. Its lines as typed. */
+.cycle_note {
+	margin: 2px 8px 8px;
 }
 
-/* the comment of a cycle: discreet, its lines as typed */
-.cycle_comment {
-	margin: 2px 8px 8px;
+textarea.cycle_comment {
+	display: block;
+	box-sizing: border-box;
+	width: 100%;
+	height: auto;
+	min-height: 0;
+	margin: 0;
+	padding: 2px 6px;
+	border: 1px solid transparent;
+	border-radius: var(--radius-s);
+	background: transparent;
+	box-shadow: none;
+	color: var(--muted);
+	font: inherit;
+	font-size: .85em;
+	font-style: italic;
+	line-height: 1.4;
+	resize: none;
+	overflow: hidden;
+	overflow-wrap: anywhere;
+	field-sizing: content;
+	cursor: text;
+}
+
+textarea.cycle_comment:hover:not(:read-only) {
+	border-color: var(--line);
+}
+
+.cycle_note.editing textarea.cycle_comment {
+	background-color: var(--card);
+	color: var(--ink);
+	font-style: normal;
+}
+
+/* in the compact view, the text alone, two lines at most */
+.cycle_comment.cycle_comment_recap {
+	margin: 0 0 4px;
 	color: var(--muted);
 	font-size: .85em;
 	font-style: italic;
 	white-space: pre-line;
 	overflow-wrap: anywhere;
-}
-
-/* in the compact view, two lines at most */
-.cycle_comment.cycle_comment_recap {
-	margin: 0 0 4px;
 	display: -webkit-box;
 	-webkit-line-clamp: 2;
 	-webkit-box-orient: vertical;
 	overflow: hidden;
 }
 
-.cycle_edit_button {
-	margin-bottom: 8px;
+/* the actions, under the figures: a row of buttons (the delete form is only its button), then the form that moves the first day */
+.cycle_actions {
+	margin: 10px 0;
+}
+
+.cycle_actions_row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.cycle_delete_form {
+	display: contents;
+}
+
+.cycle_move_form {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 10px;
+	margin-top: 8px;
+}
+
+.cycle_move_form label {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+}
+
+.cycle_not_observed_form {
+	margin-top: 8px;
+}
+
+/* the heading of a cycle with days left to fill in: their number in the colour of a day to fill in */
+.title .nb_jours.nb_to_fill {
+	color: var(--yellow-ink);
 }
 
 /* why a write of a cycle was refused: the bar at the bottom of the screen, over the one of the sync (it leaves the header of the day form,
 ** and its close button, free) */
 .sync_status.cycle_notice {
 	z-index: 1000001;
-}
-
-.cycle_editor {
-	width: min(520px, calc(100vw - 24px));
-	max-height: calc(100dvh - 24px);
-	padding: 16px;
-	border: 1px solid var(--line);
-	border-radius: var(--radius);
-	color: var(--ink);
-	background-color: var(--bg);
-	box-shadow: var(--shadow);
-}
-
-.cycle_editor::backdrop {
-	background-color: color-mix(in srgb, var(--ink) 40%, transparent);
-}
-
-.cycle_editor h2 {
-	margin: 0 0 4px;
-}
-
-.ce_field {
-	display: flex;
-	flex-direction: column;
-	gap: 4px;
-	margin: 12px 0;
-}
-
-.ce_field textarea {
-	min-height: 5em;
-}
-
-.ce_type {
-	margin: 12px 0;
-	border: 1px solid var(--line);
-	border-radius: var(--radius-s);
-}
-
-.ce_choices {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 6px 14px;
-	margin-top: 8px;
-}
-
-.ce_choices .categorie {
-	flex: 0 0 100%;
-}
-
-.ce_actions {
-	display: flex;
-	justify-content: flex-end;
-	gap: 8px;
-}
-
-#ce_delete {
-	margin-top: 16px;
-	padding-top: 12px;
-	border-top: 1px solid var(--hairline);
 }

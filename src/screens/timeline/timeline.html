@@ -15,7 +15,7 @@
 	<button data-i18n="timeline.news_close" type="button" id="fermer_actu"></button>
 </div>
 <div class="sync_status" id="sync_status"></div>
-<!-- why a write of a cycle, or of its first day, was refused (screens/timeline/cycle_editor.js), and the cycle it is about -->
+<!-- why a write of a cycle, or of its first day, was refused (screens/timeline/cycle_actions.js), and the cycle it is about -->
 <div class="sync_status sync_error cycle_notice" id="cycle_notice" role="alert" hidden>
 	<span id="cycle_notice_text"></span>
 	<button data-i18n="timeline.cycle_open" type="button" id="cycle_notice_open" hidden></button>
@@ -171,7 +171,7 @@
 				<div class="jf_check"><input type="checkbox" name="is_peak" id="ev_is_peak" value="1" /><label data-i18n="timeline.event_peak_icon" for="ev_is_peak"><span data-i18n="timeline.event_peak_day" data-slot="span" class="pas_fc pas_fc_temp"></span><span data-i18n="timeline.event_peak_mucus" data-slot="span2" class="pas_mucus pas_mucus_temp"></span></label></div>
 				<div class="jf_check pas_fc pas_fc_temp"><input type="checkbox" id="ev_counter_start_actif" value="1" /><label data-i18n="timeline.event_counter_before" for="ev_counter_start_actif"></label><input id="ev_counter_start_nb" type="number" value="3" min="1" /><label data-i18n="timeline.event_counter_after" for="ev_counter_start_actif"></label></div>
 				<input type="hidden" id="ev_hidden_counter_start" name="counter_start" value="0" />
-				<div class="jf_check"><input type="checkbox" name="day_not_observed" id="ev_jesaispas" value="1" /><label data-i18n="timeline.event_not_observed" for="ev_jesaispas"><span data-slot="span" class='note'>?</span></label></div>
+				<div class="jf_check"><input type="checkbox" name="day_not_observed" id="ev_not_observed" value="1" /><label data-i18n="timeline.event_not_observed" for="ev_not_observed"></label></div>
 				<div class="jf_check"><input type="checkbox" name="observation_paused" id="ev_observation_paused" class="ev_reload" value="1" /><label data-i18n="timeline.event_paused" for="ev_observation_paused"></label></div>
 			</div>
 		</section>
@@ -182,7 +182,7 @@
 		</section>
 		<div id="jour_form_suppr_holder">
 			<span id="jour_form_last_write"></span>
-			<button data-i18n="timeline.delete_day" id="jour_form_suppr" type="button" class="red"></button>
+			<button data-i18n="timeline.delete_day" id="day_form_delete" type="button" class="red"></button>
 		</div>
 		<div id="form_err" class="err"></div>
 	</form>
@@ -194,55 +194,3 @@
 		<a data-i18n="timeline.form_conflict" class="popup_save_status red" id="jour_form_conflict" href="#/conflicts"></a>
 	</div>
 </div>
-<!-- A cycle: its title, its comment, its first day, its type (the current cycle's only) and its deletion (screens/timeline/cycle_editor.js). Each
-     is a form: the cycle's id and the revision the change is based on are hidden fields; the store sends the change with If-Match. -->
-<dialog id="cycle_editor" class="cycle_editor" aria-labelledby="ce_heading">
-	<form id="ce_form" action="api/v3/cycle" method="post">
-		<h2 data-i18n="timeline.cycle_edit_title" id="ce_heading"></h2>
-		<p class="label_info" id="ce_dates"></p>
-		<input type="hidden" name="id" value="" />
-		<input type="hidden" name="base" value="" />
-		<input type="hidden" name="lastWriteClientUtc" value="" />
-		<p data-i18n="timeline.cycle_not_saved_yet" class="label_info" id="ce_not_yet" hidden></p>
-		<div class="ce_field">
-			<label data-i18n="timeline.cycle_field_title" for="ce_title"></label>
-			<input type="text" id="ce_title" name="title" maxlength="128" autocomplete="off" />
-			<span data-i18n="timeline.cycle_field_title_hint" class="label_info"></span>
-		</div>
-		<div class="ce_field">
-			<label data-i18n="timeline.cycle_field_comment" for="ce_comment"></label>
-			<textarea id="ce_comment" name="comment" maxlength="1024" autocapitalize="off"></textarea>
-		</div>
-		<div class="ce_field">
-			<label data-i18n="timeline.cycle_field_start" for="ce_start"></label>
-			<input type="date" id="ce_start" name="startDate" required />
-			<span data-i18n="timeline.cycle_field_start_hint" class="label_info"></span>
-		</div>
-		<fieldset class="ce_type" id="ce_type">
-			<legend data-i18n="timeline.cycle_type_title"></legend>
-			<span data-i18n="timeline.cycle_type_hint" class="label_info"></span>
-			<div class="ce_choices">
-				<span data-i18n="timeline.cycle_method_label" class="categorie"></span>
-				<label><input type="radio" name="temperatureTracking" value="0" /> <span data-i18n="settings.family_symptomatic"></span></label>
-				<label><input type="radio" name="temperatureTracking" value="1" /> <span data-i18n="settings.family_symptothermal"></span></label>
-			</div>
-			<div class="ce_choices">
-				<span data-i18n="timeline.cycle_notation_label" class="categorie"></span>
-				<label><input type="radio" name="method" value="cervicalMucus" /> <span data-i18n="settings.notation_symptomatic"></span></label>
-				<label><input type="radio" name="method" value="fertilityCare" /> <span data-i18n="settings.notation_fc"></span></label>
-			</div>
-		</fieldset>
-		<p data-i18n="timeline.cycle_type_frozen" class="label_info" id="ce_frozen" hidden></p>
-		<p class="form_msg" id="ce_msg" role="status"></p>
-		<div class="ce_actions">
-			<button data-i18n="timeline.cycle_cancel" type="button" id="ce_cancel"></button>
-			<input data-i18n-attr="value:timeline.cycle_save" type="submit" class="primary" id="ce_save" value="" />
-		</div>
-	</form>
-	<form id="ce_delete" action="api/v3/cycle" method="delete">
-		<input type="hidden" name="id" value="" />
-		<input type="hidden" name="base" value="" />
-		<input type="hidden" name="lastWriteClientUtc" value="" />
-		<button data-i18n="timeline.cycle_delete" type="submit" class="red" id="ce_delete_button"></button>
-	</form>
-</dialog>

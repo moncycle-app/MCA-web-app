@@ -1,6 +1,7 @@
-// Cycles of their own (/cycle of the API): the heading is the title when there is one, the comment shows under it, the editor changes them,
-// moves and deletes the cycle, offers the type of the current cycle only, each cycle is drawn in its own type, and every refusal of the server
-// is said (cycle_has_content, cycle_exists, cycle_finished, 412 to check). The account of the fixtures has one cycle, started 4 days ago.
+// Cycles of their own (/cycle of the API): the heading counts the days left to fill in, the note shows under it and is edited in place, the
+// options of a cycle move its first day and delete it (its days stay), mark the days left of a finished cycle "not observed", each cycle is
+// drawn in its own type, and every refusal of the server is said (cycle_has_content, cycle_exists, 412 to check). The account of the
+// fixtures has one cycle, started 4 days ago.
 import { test, expect, API, today, days_ago } from "./fixtures.mjs";
 
 async function cycles_of(account) {
@@ -29,66 +30,163 @@ async function open_timeline(page) {
 	await expect(page.locator("#o-" + today())).toBeVisible();
 }
 const heading = (page, start) => page.locator(`#c-${start} .cycle_head > h2`);
-async function open_editor(page, start) {
+const options = (page, start) => page.locator(`#c-${start} .cycle_options`);
+const note = (page, start) => page.locator(`#c-${start} .cycle_note textarea`);
+async function open_options(page, start) {
 	await heading(page, start).click();
-	await page.locator(`#c-${start} .cycle_edit_button`).click();
-	await expect(page.locator("#cycle_editor")).toBeVisible();
+	await expect(options(page, start)).toHaveClass(/open/);
 }
+const cycle_write = (id) => (answer) => answer.url().includes(`/api/v3/cycle/${id}`) && answer.request().method() === "POST";
 
-test("a title and a comment: the heading is the title, as text, the comment under it, kept on the server", async ({ page, signed_in, account }) => {
+test("the heading of the cycle under way: up to today, the days left to fill in", async ({ page, signed_in }) => {
+	await open_timeline(signed_in);
+	const title = heading(page, days_ago(4));
+	await expect(title.locator(".nb_to_fill")).toBeVisible();
+	await expect(title.locator(".cycle_fin")).toHaveText(/auj|today/i);
+	// the figures stay, the comparison with the cycles before is gone; the type of a cycle is changed in the settings only
+	await open_options(page, days_ago(4));
+	await expect(options(page, days_ago(4)).locator(".stats_bar")).toBeVisible();
+	await expect(options(page, days_ago(4)).locator(".stats_compare")).toHaveCount(0);
+	await expect(options(page, days_ago(4)).locator(".cycle_not_observed_form")).toHaveCount(0);
+	await expect(page.locator("#cycle_editor")).toHaveCount(0);
+});
+
+test("the note of a cycle: added from the options, saved when the field is left, as text, kept on the server", async ({ page, signed_in, account }) => {
 	await open_timeline(signed_in);
 	const start = days_ago(4);
-	await expect(heading(page, start)).not.toHaveClass(/cycle_titled/);
-	await expect(heading(page, start).locator(".nb_jours")).toBeVisible();
-	await open_editor(page, start);
-	await expect(page.locator("#ce_type")).toBeVisible();   // the current cycle: its type can change
-	await page.locator("#ce_title").fill("<b>Holidays</b> 👩‍👧");
-	await page.locator("#ce_comment").fill("line one\nline two");
-	const saved = page.waitForResponse((answer) => /\/api\/v3\/cycle\/\d+$/.test(answer.url()) && answer.request().method() === "POST");
-	await page.locator("#ce_save").click();
+	await expect(note(page, start)).toBeHidden();
+	await open_options(page, start);
+	await options(page, start).locator(".cycle_note_button").click();
+	await expect(note(page, start)).toBeFocused();
+	await note(page, start).fill("<b>line one</b>\nline two");
+	const saved = page.waitForResponse(cycle_write((await current_cycle(account)).id));
+	await note(page, start).blur();
 	const request = (await saved).request();
 	expect(request.headers()["if-match"]).toMatch(/^"\d+"$/);
-	expect(request.postDataJSON()).toMatchObject({ title: "<b>Holidays</b> 👩‍👧", comment: "line one\nline two" });
-	await expect(heading(page, start)).toHaveText("<b>Holidays</b> 👩‍👧");
-	await expect(heading(page, start).locator("b")).toHaveCount(0);
-	await expect(page.locator(`#c-${start} .cycle_comment`)).toHaveText("line one\nline two");
-	expect((await current_cycle(account)).title).toBe("<b>Holidays</b> 👩‍👧");
+	expect(request.postDataJSON()).toMatchObject({ comment: "<b>line one</b>\nline two" });
+	await expect.poll(async () => (await current_cycle(account)).comment).toBe("<b>line one</b>\nline two");
 	await page.reload();
-	await expect(heading(page, start)).toHaveText("<b>Holidays</b> 👩‍👧");
+	await expect(note(page, start)).toHaveValue("<b>line one</b>\nline two");
+	await expect(page.locator(`#c-${start} .cycle_note b`)).toHaveCount(0);
 });
 
-test("the editor: a finished cycle keeps its type, the current one can change it", async ({ page, signed_in, account }) => {
-	const older = await create_elsewhere(account, { startDate: days_ago(40) });
-	expect(older.finished).toBe(true);
+test("the note: Escape gives the text back and saves nothing", async ({ page, signed_in, account }) => {
+	const cycle = await current_cycle(account);
+	await update_elsewhere(account, cycle.id, { comment: "kept" });
+	await open_timeline(signed_in);
+	let writes = 0;
+	page.on("request", (request) => { if (request.url().includes("/api/v3/cycle/") && request.method() !== "GET") writes++; });
+	await note(page, days_ago(4)).click();
+	await note(page, days_ago(4)).fill("changed");
+	await note(page, days_ago(4)).press("Escape");
+	await expect(note(page, days_ago(4))).toHaveValue("kept");
+	expect(writes).toBe(0);
+});
+
+test("a cycle deleted from its options: the question says its days stay and its note goes, the days join the cycle before", async ({ page, signed_in, account }) => {
+	const cycle = await current_cycle(account);
+	await create_elsewhere(account, { startDate: days_ago(40) });
+	await update_elsewhere(account, cycle.id, { comment: "to delete" });
+	await open_timeline(signed_in);
+	await open_options(page, days_ago(4));
+	let question = "";
+	page.once("dialog", (dialog) => { question = dialog.message(); dialog.accept(); });
+	const deleted = page.waitForResponse((answer) => answer.url().includes(`/api/v3/cycle/${cycle.id}`) && answer.request().method() === "DELETE");
+	await options(page, days_ago(4)).locator(".cycle_delete_form button").click();
+	expect((await deleted).status()).toBe(204);
+	expect(question).toMatch(/précédent|previous/i);
+	expect(question).toMatch(/note/i);
+	expect((await cycles_of(account)).map((one) => one.startDate)).toEqual([days_ago(40)]);
+	await expect(page.locator(`#c-${days_ago(4)}`)).toHaveCount(0);
+	await expect(page.locator("#o-" + today())).toBeVisible();   // in the cycle before
+});
+
+test("the first day moved, between the first days around it", async ({ page, signed_in, account }) => {
+	await create_elsewhere(account, { startDate: days_ago(40) });
+	await open_timeline(signed_in);
+	const cycle = await current_cycle(account);
+	await open_options(page, days_ago(4));
+	await options(page, days_ago(4)).locator(".cycle_move_button").click();
+	const field = options(page, days_ago(4)).locator(".cycle_move_form [name=startDate]");
+	await expect(field).toHaveAttribute("min", days_ago(39));
+	await expect(field).toHaveAttribute("max", today());
+	await field.fill(days_ago(6));
+	const saved = page.waitForResponse(cycle_write(cycle.id));
+	await options(page, days_ago(4)).locator(".cycle_move_form [type=submit]").click();
+	expect((await saved).request().postDataJSON()).toMatchObject({ startDate: days_ago(6) });
+	await expect(page.locator(`#c-${days_ago(6)}`)).toBeAttached();
+	expect((await cycles_of(account)).find((one) => one.id === cycle.id).startDate).toBe(days_ago(6));
+});
+
+test("unticking the first day of a cycle asks first: no, the box is ticked again; yes, the cycle goes with its note, the day stays", async ({ page, signed_in, account }) => {
+	const cycle = await current_cycle(account);
+	await create_elsewhere(account, { startDate: days_ago(40) });
+	await update_elsewhere(account, cycle.id, { comment: "a note" });
+	await open_timeline(signed_in);
+	await page.locator("#o-" + days_ago(4)).click();
+	await expect(page.locator("#ev_cycle_1st_day")).toBeChecked();
+	let writes = 0;
+	page.on("request", (request) => { if (/\/api\/v3\/(day|cycle)\//.test(request.url()) && request.method() !== "GET") writes++; });
+	page.once("dialog", (dialog) => dialog.dismiss());
+	await page.locator("#ev_cycle_1st_day").click();
+	await expect(page.locator("#ev_cycle_1st_day")).toBeChecked();
+	expect(writes).toBe(0);
+	let question = "";
+	page.once("dialog", (dialog) => { question = dialog.message(); dialog.accept(); });
+	const released = page.waitForResponse(cycle_write(cycle.id));
+	const written = page.waitForResponse((answer) => answer.url().includes("/api/v3/day/" + days_ago(4)) && answer.request().method() === "POST");
+	await page.locator("#ev_cycle_1st_day").click();
+	expect((await released).request().postDataJSON()).toMatchObject({ comment: "" });
+	expect((await written).status()).toBe(200);
+	expect(question).toMatch(/note/i);
+	await expect(page.locator("#cycle_notice")).toBeHidden();
+	await expect.poll(async () => (await cycles_of(account)).map((one) => one.startDate)).toEqual([days_ago(40)]);
+});
+
+test("cycle_has_content from the server: a note set elsewhere since the page read the cycle; the notice opens the cycle", async ({ page, signed_in, account }) => {
+	await open_timeline(signed_in);
+	await page.locator("#o-" + days_ago(4)).click();
+	await update_elsewhere(account, (await current_cycle(account)).id, { comment: "set elsewhere" });
+	page.once("dialog", (dialog) => dialog.accept());
+	const refused = page.waitForResponse((answer) => answer.url().includes("/api/v3/day/" + days_ago(4)) && answer.request().method() === "POST");
+	await page.locator("#ev_cycle_1st_day").click();
+	expect((await refused).status()).toBe(409);
+	await expect(page.locator("#cycle_notice")).toBeVisible();
+	expect((await current_cycle(account)).comment).toBe("set elsewhere");
+	await page.locator("#cycle_notice_open").click();
+	await expect(page.locator("#jour_form")).toBeHidden();
+	await expect(options(page, days_ago(4))).toHaveClass(/open/);
+});
+
+test("the day deleted: a day that starts a cycle says the cycle goes too", async ({ page, signed_in, account }) => {
+	await create_elsewhere(account, { startDate: days_ago(40) });
+	await open_timeline(signed_in);
+	await page.locator("#o-" + days_ago(4)).click();
+	let question = "";
+	page.once("dialog", (dialog) => { question = dialog.message(); dialog.accept(); });
+	const cleared = page.waitForResponse((answer) => answer.url().includes("/api/v3/day/" + days_ago(4)) && answer.request().method() === "DELETE");
+	await page.locator("#day_form_delete").click();
+	expect((await cleared).status()).toBe(204);
+	expect(question).toMatch(/cycle/i);
+	await expect.poll(async () => (await cycles_of(account)).map((one) => one.startDate)).toEqual([days_ago(40)]);
+});
+
+test("a finished cycle: its days left to fill in marked not observed at once, its heading then gives its length", async ({ page, signed_in, account }) => {
+	await create_elsewhere(account, { startDate: days_ago(10) });
 	await open_timeline(signed_in);
 	await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-	await expect(page.locator(`#c-${days_ago(40)}`)).toBeAttached();
-	await page.locator(`#c-${days_ago(40)}`).scrollIntoViewIfNeeded();
-	await open_editor(page, days_ago(40));
-	await expect(page.locator("#ce_type")).toBeHidden();
-	await expect(page.locator("#ce_frozen")).toBeVisible();
-	await expect(page.locator("#ce_title")).toBeEnabled();
-	await page.locator("#ce_cancel").click();
-	await expect(page.locator("#cycle_editor")).toBeHidden();
-	await open_editor(page, days_ago(4));
-	await expect(page.locator("#ce_type")).toBeVisible();
-	await expect(page.locator("#ce_frozen")).toBeHidden();
-});
-
-test("the type of the current cycle: its days are drawn and edited in it, whatever the account's notation", async ({ page, signed_in, account }) => {
-	await open_timeline(signed_in);
-	await expect(page.locator("#o-" + today())).toHaveClass(/o_mucus/);
-	await open_editor(page, days_ago(4));
-	await page.locator('#ce_type input[name="method"][value="fertilityCare"]').check();
-	const saved = page.waitForResponse((answer) => /\/api\/v3\/cycle\/\d+$/.test(answer.url()) && answer.request().method() === "POST");
-	await page.locator("#ce_save").click();
-	expect((await saved).request().postDataJSON()).toMatchObject({ method: "fertilityCare" });
-	await expect(page.locator("#o-" + today())).toHaveClass(/o_fc/);
-	await page.locator("#o-" + today()).click();
-	await expect(page.locator("#form_fc")).toBeVisible();
-	const account_answer = await account.request.get(`${API}/api/v3/account`, { headers: account.auth });
-	expect((await account_answer.json()).data.method).toBe("cervicalMucus");
-	expect((await current_cycle(account)).method).toBe("fertilityCare");
+	await expect(page.locator(`#c-${days_ago(10)}`)).toBeAttached();
+	await page.locator(`#c-${days_ago(10)}`).scrollIntoViewIfNeeded();
+	await expect(heading(page, days_ago(10)).locator(".nb_to_fill")).toBeVisible();
+	await open_options(page, days_ago(10));
+	page.once("dialog", (dialog) => dialog.accept());
+	await options(page, days_ago(10)).locator(".cycle_not_observed_form button").click();
+	await expect(heading(page, days_ago(10)).locator(".nb_to_fill")).toHaveCount(0);
+	await expect(heading(page, days_ago(10)).locator(".nb_jours")).toHaveText("6");
+	await expect.poll(async () => {
+		const answer = await account.request.get(`${API}/api/v3/day/${days_ago(7)}`, { headers: account.auth });
+		return (await answer.json()).data.dayNotObserved;
+	}).toBe(true);
 });
 
 test("a new notation in the settings is the current cycle's too (meta.currentCycleUpdated)", async ({ page, signed_in, account }) => {
@@ -100,91 +198,30 @@ test("a new notation in the settings is the current cycle's too (meta.currentCyc
 	await expect(page.locator("#o-" + today())).toHaveClass(/o_fc/);
 });
 
-test("a cycle deleted: the question says its title and comment go too, its days stay", async ({ page, signed_in, account }) => {
-	const cycle = await current_cycle(account);
-	await create_elsewhere(account, { startDate: days_ago(40) });
-	await update_elsewhere(account, cycle.id, { title: "To delete" });
-	await open_timeline(signed_in);
-	await open_editor(page, days_ago(4));
-	let question = "";
-	page.once("dialog", (dialog) => { question = dialog.message(); dialog.accept(); });
-	const deleted = page.waitForResponse((answer) => answer.url().includes(`/api/v3/cycle/${cycle.id}`) && answer.request().method() === "DELETE");
-	await page.locator("#ce_delete_button").click();
-	expect((await deleted).status()).toBe(204);
-	expect(question).toMatch(/title|titre/i);
-	expect(question).toMatch(/comment/i);
-	expect((await cycles_of(account)).map((one) => one.startDate)).toEqual([days_ago(40)]);
-	await expect(page.locator(`#c-${days_ago(4)}`)).toHaveCount(0);
-	await expect(page.locator("#o-" + today())).toBeVisible();   // in the cycle before
-});
-
-test("cycle_has_content: the first day of a cycle with a title stays one, the user is told to delete the cycle first", async ({ page, signed_in, account }) => {
-	const cycle = await current_cycle(account);
-	await update_elsewhere(account, cycle.id, { title: "Holidays" });
-	await open_timeline(signed_in);
-	await page.locator("#o-" + days_ago(4)).click();
-	await expect(page.locator("#ev_cycle_1st_day")).toBeChecked();
-	let day_writes = 0;
-	page.on("request", (request) => { if (request.url().includes("/api/v3/day/") && request.method() !== "GET") day_writes++; });
-	// (a click, not uncheck(): the box is ticked again at once)
-	await page.locator("#ev_cycle_1st_day").click();
-	await expect(page.locator("#cycle_notice")).toBeVisible();
-	await expect(page.locator("#ev_cycle_1st_day")).toBeChecked();
-	expect(day_writes).toBe(0);
-	await page.locator("#jour_form_close").click();
-	await page.locator("#cycle_notice_open").click();
-	await expect(page.locator("#cycle_editor")).toBeVisible();
-	await expect(page.locator("#ce_title")).toHaveValue("Holidays");
-});
-
-test("cycle_has_content from the server: a title set elsewhere since the page read the cycle", async ({ page, signed_in, account }) => {
-	await open_timeline(signed_in);
-	await page.locator("#o-" + days_ago(4)).click();
-	await update_elsewhere(account, (await current_cycle(account)).id, { comment: "set elsewhere" });
-	const refused = page.waitForResponse((answer) => answer.url().includes("/api/v3/day/" + days_ago(4)) && answer.request().method() === "POST");
-	await page.locator("#ev_cycle_1st_day").uncheck();
-	expect((await refused).status()).toBe(409);
-	await expect(page.locator("#cycle_notice")).toBeVisible();
-	await expect(page.locator("#cycle_notice_text")).toContainText(/delete|supprime/i);
-	expect((await current_cycle(account)).comment).toBe("set elsewhere");
-});
-
 test("cycle_exists: a move onto a date another session started a cycle on is refused, that cycle can be opened", async ({ page, signed_in, account }) => {
 	await open_timeline(signed_in);
-	const other = await create_elsewhere(account, { startDate: days_ago(2), title: "Elsewhere" });
-	await open_editor(page, days_ago(4));
-	await page.locator("#ce_start").fill(days_ago(2));
+	const other = await create_elsewhere(account, { startDate: days_ago(2) });
+	await open_options(page, days_ago(4));
+	await options(page, days_ago(4)).locator(".cycle_move_button").click();
+	await options(page, days_ago(4)).locator(".cycle_move_form [name=startDate]").fill(days_ago(2));
 	const refused = page.waitForResponse((answer) => /\/api\/v3\/cycle\/\d+$/.test(answer.url()) && answer.request().method() === "POST");
-	await page.locator("#ce_save").click();
+	await options(page, days_ago(4)).locator(".cycle_move_form [type=submit]").click();
 	expect((await refused).status()).toBe(409);
 	await expect(page.locator("#cycle_notice")).toBeVisible();
 	await page.locator("#cycle_notice_open").click();
-	await expect(page.locator("#ce_title")).toHaveValue("Elsewhere");
+	await expect(options(page, days_ago(2))).toHaveClass(/open/);
 	expect((await cycles_of(account)).find((one) => one.id === other.id).startDate).toBe(days_ago(2));
-});
-
-test("cycle_finished: a type change of a cycle that another session finished meanwhile is refused and said", async ({ page, signed_in, account }) => {
-	await open_timeline(signed_in);
-	await open_editor(page, days_ago(4));
-	await create_elsewhere(account, { startDate: days_ago(1) });
-	await page.locator('#ce_type input[name="temperatureTracking"][value="1"]').check();
-	const refused = page.waitForResponse((answer) => /\/api\/v3\/cycle\/\d+$/.test(answer.url()) && answer.request().method() === "POST");
-	await page.locator("#ce_save").click();
-	const answer = await refused;
-	expect(answer.status()).toBe(409);
-	expect((await answer.json()).error.code).toBe("cycle_finished");
-	await expect(page.locator("#cycle_notice")).toBeVisible();
-	expect((await current_cycle(account)).temperatureTracking).toBe(false);
 });
 
 test("412 on a cycle: both versions on the conflicts screen, keep mine writes it over the server's", async ({ page, signed_in, account }) => {
 	await open_timeline(signed_in);
-	await open_editor(page, days_ago(4));
 	const cycle = await current_cycle(account);
-	await update_elsewhere(account, cycle.id, { title: "theirs" });
-	await page.locator("#ce_title").fill("mine");
-	const refused = page.waitForResponse((answer) => /\/api\/v3\/cycle\/\d+$/.test(answer.url()) && answer.request().method() === "POST");
-	await page.locator("#ce_save").click();
+	await open_options(page, days_ago(4));
+	await options(page, days_ago(4)).locator(".cycle_note_button").click();
+	await update_elsewhere(account, cycle.id, { comment: "theirs" });
+	await note(page, days_ago(4)).fill("mine");
+	const refused = page.waitForResponse(cycle_write(cycle.id));
+	await note(page, days_ago(4)).blur();
 	expect((await refused).status()).toBe(412);
 	await expect(page.locator("#conflicts_signal")).toBeVisible();
 	await page.locator("#conflicts_signal").click();
@@ -194,7 +231,7 @@ test("412 on a cycle: both versions on the conflicts screen, keep mine writes it
 	await expect(card.locator(".cf_value", { hasText: "theirs" })).toBeVisible();
 	await card.locator('button[value="mine"]').click();
 	await expect(page.locator("#cf_none")).toBeVisible();
-	await expect.poll(async () => (await current_cycle(account)).title).toBe("mine");
+	await expect.poll(async () => (await current_cycle(account)).comment).toBe("mine");
 });
 
 test("a new cycle from the form is made with POST /cycle: the day keeps what it holds", async ({ page, signed_in, account }) => {

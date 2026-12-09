@@ -1,6 +1,6 @@
 // Cycles are objects of their own (/cycle of the API): the copy keeps them whole from the sync, places the days in them, queues their changes
 // with If-Match, and settles what the server refuses (412 to check, 409 cycle_exists / cycle_finished / stale_write, cycle_has_content on a
-// day). Also what the timeline reads of them: the heading, the type of a date, the editor's rules. localStorage is a stub in memory and the
+// day). Also what the timeline reads of them: the type of a date, the bounds of a first day moved, the days a deleted cycle leaves. localStorage is a stub in memory and the
 // API is scripted (test/support/fake_api.mjs).
 import test, { beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
@@ -16,7 +16,7 @@ const { structure_of, type_name } = cycles;
 moncycle_config.set_api_url("/api/v3");
 
 const ACCOUNT = { userId: 7, nickname: "T", method: "cervicalMucus", temperatureTracking: false, settings: {}, customSettings: {} };
-const cycle = (id, startDate, extra = {}) => ({ id, startDate, title: null, comment: null, method: "cervicalMucus", temperatureTracking: false, finished: false, revision: 1, lastWriteClientUtc: null, lastWriteDb: null, ...extra });
+const cycle = (id, startDate, extra = {}) => ({ id, startDate, comment: null, method: "cervicalMucus", temperatureTracking: false, finished: false, revision: 1, lastWriteClientUtc: null, lastWriteDb: null, ...extra });
 const events = [];
 
 // the server: cycles by id; answers like the contract (201/200 + ETag, 204, 412 with details.current, the codes of 409)
@@ -30,7 +30,7 @@ function cycle_server(request) {
 	if (path === "/cycle" && request.method === "POST") {
 		const there = Object.values(held).find((one) => one.startDate === request.body.startDate);
 		if (there) return { status: 409, json: { error: { code: "cycle_exists", message: "", details: { id: there.id } } } };
-		const made = cycle(next_id++, request.body.startDate, { title: request.body.title?.trim() || null, comment: request.body.comment?.trim() || null, method: ACCOUNT.method, temperatureTracking: ACCOUNT.temperatureTracking });
+		const made = cycle(next_id++, request.body.startDate, { comment: request.body.comment?.trim() || null, method: ACCOUNT.method, temperatureTracking: ACCOUNT.temperatureTracking });
 		held[made.id] = made;
 		return { status: 201, json: { data: made }, headers: { ETag: '"1"' } };
 	}
@@ -49,11 +49,21 @@ function cycle_server(request) {
 		}
 		const changed = { ...one, revision: one.revision + 1 };
 		["startDate", "method", "temperatureTracking"].forEach((key) => { if (body[key] !== undefined) changed[key] = body[key]; });
-		["title", "comment"].forEach((key) => { if (body[key] !== undefined) changed[key] = body[key].trim() === "" ? null : body[key].trim(); });
+		if (body.title !== undefined) return { status: 400, json: { error: { code: "validation_failed", message: "", issues: [{ field: "title", code: "unknown_field", message: "" }] } } };
+		if (body.comment !== undefined) changed.comment = body.comment.trim() === "" ? null : body.comment.trim();
 		held[one.id] = changed;
 		return { status: 200, json: { data: changed }, headers: { ETag: `"${changed.revision}"` } };
 	}
-	if (path.startsWith("/day/") && request.method === "POST") return { status: 200, json: { data: { ...request.body, revision: 2 } } };
+	if (path.startsWith("/day/") && (request.method === "POST" || request.method === "DELETE")) {
+		// a day written without cycleFirstDay, or cleared, deletes the cycle it starts, unless the cycle has a comment
+		const there = Object.values(held).find((one) => one.startDate === path.slice(5));
+		if (there && !(request.body && request.body.cycleFirstDay)) {
+			if (there.comment) return { status: 409, json: { error: { code: "cycle_has_content", message: "", details: { cycle: there } } } };
+			delete held[there.id];
+		}
+		if (request.method === "DELETE") return { status: 204, headers: { ETag: '"2"' } };
+		return { status: 200, json: { data: { ...request.body, revision: 2 } } };
+	}
 	if (path.startsWith("/day/") && request.method === "GET") return { status: 200, json: { data: { date: path.slice(5), revision: 2, cycleFirstDay: true } } };
 	if (path === "/server_info") return { status: 200, json: { data: { appVersion: "16dev" } } };
 	if (path === "/account") return { status: 304 };
@@ -98,17 +108,11 @@ test("the cycle of a date, its type, the account's before the first cycle", () =
 	assert.deepEqual(cycles.starts_of(list), ["2026-03-10", "2026-02-10"]);
 });
 
-test("the heading: the title when there is one, else the timeline's own", () => {
-	assert.equal(cycles.cycle_heading(cycle(1, "2026-03-10", { title: "After the holidays" })), "After the holidays");
-	assert.equal(cycles.cycle_heading(cycle(1, "2026-03-10")), null);
-	assert.equal(cycles.cycle_heading(null), null);
-});
-
 test("two cycles are the same once stored: id, revision, clocks and finished set aside, texts cleaned", () => {
-	const a = cycle(1, "2026-03-10", { title: "Holidays", comment: null, revision: 3, lastWriteDb: "x" });
-	assert.ok(cycles.same_cycle(a, cycle(1, "2026-03-10", { title: " Holidays\r\n", comment: "", revision: 9, finished: true })));
-	assert.ok(!cycles.same_cycle(a, cycle(1, "2026-03-10", { title: "Holidays", method: "fertilityCare" })));
-	assert.deepEqual(cycles.cycle_patch(cycle(1, "2026-03-11", { title: null, comment: "c" }), a), { startDate: "2026-03-11", title: "", comment: "c" });
+	const a = cycle(1, "2026-03-10", { comment: "Holidays", revision: 3, lastWriteDb: "x" });
+	assert.ok(cycles.same_cycle(a, cycle(1, "2026-03-10", { comment: " Holidays\r\n", revision: 9, finished: true })));
+	assert.ok(!cycles.same_cycle(a, cycle(1, "2026-03-10", { comment: "Holidays", method: "fertilityCare" })));
+	assert.deepEqual(cycles.cycle_patch(cycle(1, "2026-03-11", { comment: null }), a), { startDate: "2026-03-11", comment: "" });
 });
 
 test("a cycle is finished when another follows it or one of its days is paused", () => {
@@ -118,11 +122,10 @@ test("a cycle is finished when another follows it or one of its days is paused",
 	assert.equal(cycles.cycle_finished(list, ["2026-03-12"], list[0]), true);
 });
 
-test("a change of a cycle's title, comment or type draws the timeline again", () => {
+test("a change of a cycle's type draws the timeline again, not a change of its note (updated in place)", () => {
 	const account = { ...ACCOUNT, allCyclesFirstDay: ["2026-03-10"], allObservationPausedDates: [] };
 	const base = structure_of(account, [cycle(1, "2026-03-10")]);
-	assert.notEqual(structure_of(account, [cycle(1, "2026-03-10", { title: "T" })]), base);
-	assert.notEqual(structure_of(account, [cycle(1, "2026-03-10", { comment: "C" })]), base);
+	assert.equal(structure_of(account, [cycle(1, "2026-03-10", { comment: "C" })]), base);
 	assert.notEqual(structure_of(account, [cycle(1, "2026-03-10", { method: "fertilityCare" })]), base);
 	assert.equal(structure_of(account, [cycle(1, "2026-03-10", { revision: 5 })]), base);
 });
@@ -130,24 +133,24 @@ test("a change of a cycle's title, comment or type draws the timeline again", ()
 // --- the store: the list of the sync -----------------------------------------------------------------------------------------------------
 test("the cycles of a sync replace the copy's whole, are kept in localStorage, and give the account its first days", () => {
 	store.set_cycles([cycle(1, "2026-02-10"), cycle(9, "2026-01-10")]);
-	store.merge({ days: [], descriptions: [], cycles: [cycle(2, "2026-03-10", { title: "T" }), cycle(1, "2026-02-10")], allCyclesFirstDay: ["2026-03-10", "2026-02-10"], allObservationPausedDates: [] });
+	store.merge({ days: [], descriptions: [], cycles: [cycle(2, "2026-03-10", { comment: "T" }), cycle(1, "2026-02-10")], allCyclesFirstDay: ["2026-03-10", "2026-02-10"], allObservationPausedDates: [] });
 	assert.deepEqual(store.cycles.map((one) => one.id), [2, 1], "the cycle absent from the answer is deleted");
 	assert.deepEqual(JSON.parse(localStorage.getItem("data_cycles")).map((one) => one.id), [2, 1]);
 	assert.deepEqual(store.account.allCyclesFirstDay, ["2026-03-10", "2026-02-10"]);
-	assert.equal(store.cycle_starting("2026-03-10").title, "T");
+	assert.equal(store.cycle_starting("2026-03-10").comment, "T");
 	store.write("data_last_sync", "2026-03-20T10:00:00Z");   // (a copy without a cursor is not read back)
 	store.init();
-	assert.equal(store.cycle_by_id(2).title, "T", "read back from localStorage");
+	assert.equal(store.cycle_by_id(2).comment, "T", "read back from localStorage");
 });
 
 test("a sync keeps what this device changed and has not sent: an update, a delete, a cycle made here", () => {
 	store.set_cycles([cycle(1, "2026-02-10"), cycle(2, "2026-03-10")]);
 	server.handler = () => ({ status: 0 });
-	store.queue_cycle_update(1, { title: "mine" }, "2026-03-20T09:00:00Z");
+	store.queue_cycle_update(1, { comment: "mine" }, "2026-03-20T09:00:00Z");
 	store.queue_cycle_delete(2, "2026-03-20T09:00:00Z");
 	const made = store.queue_cycle_create("2026-04-01", "2026-04-01T09:00:00Z");
-	store.merge({ days: [], cycles: [cycle(2, "2026-03-10"), cycle(1, "2026-02-10", { title: "theirs", revision: 2 })], allObservationPausedDates: [] });
-	assert.equal(store.cycle_by_id(1).title, "mine");
+	store.merge({ days: [], cycles: [cycle(2, "2026-03-10"), cycle(1, "2026-02-10", { comment: "theirs", revision: 2 })], allObservationPausedDates: [] });
+	assert.equal(store.cycle_by_id(1).comment, "mine");
 	assert.equal(store.cycle_by_id(2), null);
 	assert.equal(store.cycle_by_id(made.id).startDate, "2026-04-01");
 });
@@ -190,23 +193,24 @@ test("a change of a cycle is partial, named by the revision it was based on (If-
 	held[1] = cycle(1, "2026-03-10", { revision: 4 });
 	store.set_cycles([held[1]]);
 	server.handler = () => ({ status: 0 });
-	store.queue_cycle_update(1, { title: "  Holidays " }, "2026-03-20T09:00:00Z");
-	store.queue_cycle_update(1, { comment: "two" }, "2026-03-20T09:01:00Z");
+	store.queue_cycle_update(1, { comment: "  Holidays " }, "2026-03-20T09:00:00Z");
+	store.queue_cycle_update(1, { startDate: "2026-03-11" }, "2026-03-20T09:01:00Z");
 	assert.equal(store.pending_cycles.length, 1);
 	assert.equal(store.pending_cycles[0].base, 4, "the second change keeps the first one's base");
-	assert.equal(store.cycle_by_id(1).title, "Holidays", "the copy shows the stored form at once");
+	assert.equal(store.cycle_by_id(1).comment, "Holidays", "the copy shows the stored form at once");
 	server.handler = cycle_server;
 	await settle();
 	const update = cycle_writes().find((request) => request.url.endsWith("/cycle/1"));
 	assert.equal(update.headers["If-Match"], '"4"');
-	assert.deepEqual(update.body, { title: "  Holidays ", comment: "two", lastWriteClientUtc: "2026-03-20T09:01:00Z" });
+	assert.deepEqual(update.body, { startDate: "2026-03-11", comment: "  Holidays ", lastWriteClientUtc: "2026-03-20T09:01:00Z" });
 	assert.equal(store.cycle_by_id(1).revision, 5);
-	assert.equal(store.cycle_by_id(1).comment, "two");
+	assert.equal(store.cycle_by_id(1).comment, "Holidays");
+	assert.equal(store.cycle_by_id(1).startDate, "2026-03-11");
 });
 
 test("a cycle deleted: DELETE with If-Match, its first day stays and no longer starts a cycle", async () => {
 	held[1] = cycle(1, "2026-03-01");
-	held[2] = cycle(2, "2026-03-10", { revision: 3, title: "T" });
+	held[2] = cycle(2, "2026-03-10", { revision: 3, comment: "T" });
 	store.set_cycles([held[2], held[1]]);
 	store.set_day({ ...store.blank_day("2026-03-10"), cycleFirstDay: true, comment: "kept", revision: 1 });
 	store.queue_cycle_delete(2, "2026-03-20T09:00:00Z");
@@ -226,34 +230,33 @@ test("412 on a cycle: both versions kept to check; keep mine sends what differs 
 	held[1] = cycle(1, "2026-03-10", { revision: 2 });
 	store.set_cycles([{ ...held[1] }]);
 	held[1] = { ...held[1], comment: "theirs", revision: 3 };
-	store.queue_cycle_update(1, { title: "mine" }, "2026-03-20T09:00:00Z");
+	store.queue_cycle_update(1, { comment: "mine" }, "2026-03-20T09:00:00Z");
 	await settle();
 	assert.equal(store.conflict_count(), 1);
 	const [conflict] = store.cycle_conflict_list();
-	assert.equal(conflict.local.title, "mine");
+	assert.equal(conflict.local.comment, "mine");
 	assert.equal(conflict.server.comment, "theirs");
-	assert.equal(store.cycle_by_id(1).title, "mine", "the copy shows the user's version until the choice");
+	assert.equal(store.cycle_by_id(1).comment, "mine", "the copy shows the user's version until the choice");
 	assert.ok(events.some(([name, detail]) => name === "conflicts" && detail.cycles.includes(1)));
 	server.requests.length = 0;
 	store.keep_mine_cycles([1]);
 	await settle();
 	const sent = cycle_writes().at(-1);
 	assert.equal(sent.headers["If-Match"], '"3"');
-	assert.deepEqual(sent.body, { title: "mine", comment: "", lastWriteClientUtc: "2026-03-20T09:00:00Z" }, "my version whole: its comment was empty");
+	assert.deepEqual(sent.body, { comment: "mine", lastWriteClientUtc: "2026-03-20T09:00:00Z" }, "what differs from the server's version");
 	assert.equal(store.conflict_count(), 0);
-	assert.equal(held[1].title, "mine");
+	assert.equal(held[1].comment, "mine");
 });
 
 test("412 on a cycle: keep the server's drops the change; equal versions ask nothing", async () => {
 	held[1] = cycle(1, "2026-03-10", { revision: 2 });
 	store.set_cycles([{ ...held[1] }]);
-	held[1] = { ...held[1], title: "theirs", revision: 3 };
+	held[1] = { ...held[1], comment: "theirs", revision: 3 };
 	store.queue_cycle_update(1, { comment: "mine" }, null);
 	await settle();
 	store.keep_server_cycles([1]);
 	assert.equal(store.conflict_count(), 0);
-	assert.equal(store.cycle_by_id(1).title, "theirs");
-	assert.equal(store.cycle_by_id(1).comment, null);
+	assert.equal(store.cycle_by_id(1).comment, "theirs");
 
 	held[1] = { ...held[1], comment: "same", revision: 4 };
 	store.queue_cycle_update(1, { comment: " same\r\n" }, null);
@@ -263,7 +266,7 @@ test("412 on a cycle: keep the server's drops the change; equal versions ask not
 });
 
 test("409 cycle_exists: a cycle made here on a date the server has one already goes, the page is told which", async () => {
-	held[5] = cycle(5, "2026-03-15", { title: "elsewhere" });
+	held[5] = cycle(5, "2026-03-15", { comment: "elsewhere" });
 	const made = store.queue_cycle_create("2026-03-15", null);
 	await settle();
 	const failed = events.find(([name]) => name === "cycle_failed");
@@ -288,30 +291,30 @@ test("409 cycle_finished: the type of a finished cycle does not change, the chan
 });
 
 test("409 stale_write on a change sent without If-Match: dropped, the cycle read again", async () => {
-	held[1] = cycle(1, "2026-03-10", { title: "later", revision: 6 });
+	held[1] = cycle(1, "2026-03-10", { comment: "later", revision: 6 });
 	store.set_cycles([cycle(1, "2026-03-10", { revision: 0 })]);
 	server.handler = (request) => (request.method === "POST" && request.url.endsWith("/cycle/1") ? { status: 409, json: { error: { code: "stale_write", message: "" } } } : cycle_server(request));
-	store.queue_cycle_update(1, { title: "mine" }, "2020-01-01T00:00:00Z", 0);
+	store.queue_cycle_update(1, { comment: "mine" }, "2020-01-01T00:00:00Z", 0);
 	await settle();
 	assert.equal(cycle_writes()[0].headers["If-Match"], undefined, "no revision known: no If-Match");
 	assert.equal(events.find(([name]) => name === "cycle_failed")[1].code, "stale_write");
-	assert.equal(store.cycle_by_id(1).title, "later");
+	assert.equal(store.cycle_by_id(1).comment, "later");
 });
 
 test("409 cycle_has_content on a day: the write is dropped, the cycle is back, the page is told, no error of the sync", async () => {
-	const titled = cycle(1, "2026-03-10", { title: "Holidays", revision: 2 });
-	held[1] = titled;
-	store.set_cycles([titled]);
+	const noted = cycle(1, "2026-03-10", { comment: "Holidays", revision: 2 });
+	held[1] = noted;
+	store.set_cycles([noted]);
 	store.set_day({ ...store.blank_day("2026-03-10"), cycleFirstDay: true, comment: "x", revision: 1 });
 	server.handler = (request) => (request.method === "POST" && request.url.includes("/day/")
-		? { status: 409, json: { error: { code: "cycle_has_content", message: "", details: { cycle: titled } } } } : cycle_server(request));
+		? { status: 409, json: { error: { code: "cycle_has_content", message: "", details: { cycle: noted } } } } : cycle_server(request));
 	store.queue_day({ date: "2026-03-10", cycleFirstDay: false, comment: "x", lastWriteClientUtc: "2026-03-20T09:00:00Z" });
 	assert.equal(store.cycle_starting("2026-03-10"), null);
 	await settle();
 	const failed = events.find(([name]) => name === "failed");
 	assert.equal(failed[1].code, "cycle_has_content");
-	assert.equal(failed[1].cycle.title, "Holidays");
-	assert.equal(store.cycle_starting("2026-03-10").title, "Holidays");
+	assert.equal(failed[1].cycle.comment, "Holidays");
+	assert.equal(store.cycle_starting("2026-03-10").comment, "Holidays");
 	assert.equal(store.days["2026-03-10"].cycleFirstDay, true);
 	assert.equal(store.error, null);
 	assert.equal(store.pending_count(), 0);
@@ -330,37 +333,96 @@ test("a copy of schema 10 is dropped with its queue kept; the cycles' queue and 
 	localStorage.setItem("data_pending", JSON.stringify({ "2026-03-11": { op: "put", body: { date: "2026-03-11", comment: "x" }, base: 1 } }));
 	store.init();
 	assert.equal(store.pending["2026-03-11"].base, 1);
-	store.pending_cycles = [{ id: "local-x", op: "create", startDate: "2026-04-01", title: "T", comment: "", method: "cervicalMucus", temperatureTracking: false, lastWriteClientUtc: null }];
+	store.pending_cycles = [{ id: "local-x", op: "create", startDate: "2026-04-01", comment: "T", method: "cervicalMucus", temperatureTracking: false, lastWriteClientUtc: null }];
 	store.write("data_pending_cycles", store.pending_cycles);
 	store.wipe_data(true);
 	store.show_unsent();
 	assert.equal(store.pending_cycles.length, 1);
-	assert.equal(store.cycle_by_id("local-x").title, "T");
+	assert.equal(store.cycle_by_id("local-x").comment, "T");
+});
+
+test("a copy of schema 11 is dropped; its queued changes of cycles lose the title the API no longer has", () => {
+	localStorage.setItem("data_version", "11/16dev/test-webapp");
+	localStorage.setItem("data_pending_cycles", JSON.stringify([
+		{ id: 1, op: "update", base: 2, fields: { title: "T" }, lastWriteClientUtc: null },
+		{ id: 2, op: "update", base: 3, fields: { title: "T", comment: "c" }, lastWriteClientUtc: null },
+		{ id: "local-y", op: "create", startDate: "2026-04-01", title: "T", comment: "", method: "cervicalMucus", temperatureTracking: false, lastWriteClientUtc: null },
+	]));
+	localStorage.setItem("data_cycle_conflicts", JSON.stringify({ 4: { id: 4, local: cycle(4, "2026-03-01", { title: "a" }), server: cycle(4, "2026-03-01", { title: "b" }) } }));
+	store.init();
+	assert.deepEqual(store.pending_cycles.map((entry) => entry.id), [2, "local-y"], "a change of the title alone is gone");
+	assert.deepEqual(store.pending_cycles[0].fields, { comment: "c" });
+	assert.equal("title" in store.pending_cycles[1], false);
+	assert.equal("title" in store.cycle_conflicts[4].local, false);
+	assert.equal("title" in store.cycle_conflicts[4].server, false);
 });
 
 // --- what the timeline reads ------------------------------------------------------------------------------------------------------------
-test("the editor: the type of the current cycle only, a cycle made by its day once it has its id", async () => {
-	const { editor_rules, start_bounds, changed_fields } = await import("/screens/timeline/cycle_editor.js");
-	store.set_cycles([cycle(2, "2026-03-10"), cycle(1, "2026-02-10"), { ...cycle("local-a", "2026-04-01"), revision: 0 }]);
-	assert.deepEqual(editor_rules(store.cycle_by_id(1)), { editable: true, type: false }, "finished: its type is frozen");
-	assert.deepEqual(editor_rules(store.cycle_by_id("local-a")), { editable: false, type: false }, "no id and no create waiting");
-	store.set_cycles([cycle(2, "2026-03-10"), cycle(1, "2026-02-10")]);
-	assert.deepEqual(editor_rules(store.cycle_by_id(2)), { editable: true, type: true }, "the current cycle");
-	assert.deepEqual(start_bounds(store.cycle_by_id(1)), { min: "", max: "2026-03-09" });
-	assert.equal(start_bounds(store.cycle_by_id(2)).min, "2026-02-11");
-	// the form's fields that changed, as POST /cycle/{id} takes them
-	const form = (values, checked) => ({
-		elements: { title: { value: values.title }, comment: { value: values.comment }, startDate: { value: values.startDate } },
-		querySelectorAll: (selector) => {
-			const name = /name="([^"]+)"/.exec(selector)[1];
-			return checked[name] !== undefined ? [{ value: checked[name], checked: true, type: "radio" }] : [];
-		},
-	});
-	const opened = cycle(2, "2026-03-10", { title: "T" });
-	assert.deepEqual(changed_fields(form({ title: "T ", comment: "", startDate: "2026-03-10" }, { method: "cervicalMucus", temperatureTracking: "0" }), opened, true), {});
-	assert.deepEqual(changed_fields(form({ title: "", comment: "c", startDate: "2026-03-11" }, { method: "fertilityCare", temperatureTracking: "1" }), opened, true),
-		{ title: "", comment: "c", startDate: "2026-03-11", method: "fertilityCare", temperatureTracking: true });
-	assert.deepEqual(changed_fields(form({ title: "T", comment: "", startDate: "2026-03-10" }, { method: "fertilityCare", temperatureTracking: "1" }), opened, false), {}, "a frozen type sends nothing");
+test("the actions of a cycle: its first day moves between the first days around it, its deletion says where its days go", async () => {
+	const { start_bounds, has_previous_cycle } = await import("/screens/timeline/cycle_actions.js");
+	store.set_cycles([cycle(3, "2026-04-10"), cycle(2, "2026-03-10"), cycle(1, "2026-02-10")]);
+	assert.deepEqual(start_bounds(store.cycle_by_id(1)), { min: "", max: "2026-03-09" }, "the first cycle can move as early as wanted");
+	assert.deepEqual(start_bounds(store.cycle_by_id(2)), { min: "2026-02-11", max: "2026-04-09" });
+	assert.equal(start_bounds(store.cycle_by_id(3)).min, "2026-03-11");
+	assert.equal(has_previous_cycle(store.cycle_by_id(1)), false);
+	assert.equal(has_previous_cycle(store.cycle_by_id(2)), true);
+});
+
+test("a day that stops starting a cycle with a comment: the comment is emptied first, then the day goes, on the revision it had", async () => {
+	held[1] = cycle(1, "2026-03-01");
+	held[2] = cycle(2, "2026-03-10", { comment: "note", revision: 3 });
+	store.set_cycles([{ ...held[2] }, { ...held[1] }]);
+	store.set_day({ ...store.blank_day("2026-03-10"), cycleFirstDay: true, comment: "x", revision: 5 });
+	assert.equal(store.release_cycle("2026-03-10", "2026-03-20T09:00:00Z"), true);
+	store.queue_day({ date: "2026-03-10", cycleFirstDay: false, comment: "x", lastWriteClientUtc: "2026-03-20T09:00:00Z" });
+	assert.equal(store.cycle_starting("2026-03-10"), null, "gone from the copy at once");
+	assert.equal(store.pending_cycles[0].op, "release", "the write of the day that unmakes the cycle keeps the release");
+	await settle();
+	const writes = server.requests.filter((request) => request.method !== "GET");
+	const release = writes.findIndex((request) => request.url.endsWith("/cycle/2"));
+	const day = writes.findIndex((request) => request.url.includes("/day/2026-03-10"));
+	assert.ok(release >= 0 && day > release, "the comment first, then the day");
+	assert.deepEqual(writes[release].body, { comment: "", lastWriteClientUtc: "2026-03-20T09:00:00Z" });
+	assert.equal(writes[release].headers["If-Match"], '"3"');
+	assert.equal(writes[day].headers["If-Match"], '"5"', "emptying a comment moves no day: the day's base holds");
+	assert.equal(held[2], undefined, "the server deleted the cycle with the write of its day");
+	assert.equal(store.cycle_by_id(2), null);
+	assert.equal(store.pending_count(), 0);
+	assert.ok(!events.some(([name]) => name === "failed"));
+});
+
+test("a cycle without a comment needs no release; a day whose release did not go waits for it", async () => {
+	store.set_cycles([cycle(1, "2026-03-01")]);
+	assert.equal(store.release_cycle("2026-03-01", null), false);
+	held[2] = cycle(2, "2026-03-10", { comment: "note", revision: 3 });
+	store.set_cycles([{ ...held[2] }]);
+	store.set_day({ ...store.blank_day("2026-03-10"), cycleFirstDay: true, revision: 5 });
+	server.handler = (request) => (request.url.endsWith("/cycle/2") ? { status: 503, json: { error: { code: "unavailable", message: "" } } } : cycle_server(request));
+	store.release_cycle("2026-03-10", null);
+	store.queue_delete("2026-03-10", null);
+	await settle();
+	assert.ok(!server.requests.some((request) => request.url.includes("/day/2026-03-10") && request.method !== "GET"), "the day is not sent before its release");
+	assert.ok(store.pending["2026-03-10"]);
+	server.handler = cycle_server;
+	await store.flush().catch(() => { });
+	await settle();
+	assert.equal(store.pending_count(), 0);
+	assert.equal(held[2], undefined);
+});
+
+test("the days left to fill in marked not observed: each kept as it is, the first day still starts its cycle", () => {
+	store.set_cycles([cycle(1, "2026-03-01")]);
+	server.handler = () => ({ status: 0 });
+	store.set_day({ ...store.blank_day("2026-03-02"), comment: "kept", sexUnion: true, revision: 2 });
+	store.queue_not_observed(["2026-03-01", "2026-03-02", "2026-03-03"], "2026-03-20T09:00:00Z");
+	assert.deepEqual(Object.keys(store.pending).sort(), ["2026-03-01", "2026-03-02", "2026-03-03"]);
+	assert.equal(store.pending["2026-03-01"].body.cycleFirstDay, true);
+	assert.ok(Object.values(store.pending).every((entry) => entry.body.dayNotObserved === true && entry.body.lastWriteClientUtc === "2026-03-20T09:00:00Z"));
+	assert.equal(store.pending["2026-03-02"].body.comment, "kept");
+	assert.equal(store.pending["2026-03-02"].body.sexUnion, true);
+	assert.equal(store.pending["2026-03-02"].base, 2);
+	assert.equal(store.days["2026-03-03"].dayNotObserved, true);
+	assert.ok(store.cycle_starting("2026-03-01"), "the cycle stays");
 });
 
 test("each cycle in its own type: a FertilityCare cycle stays one when the account is now cervical mucus", async () => {
@@ -377,11 +439,11 @@ test("each cycle in its own type: a FertilityCare cycle stays one when the accou
 
 test("the conflicts screen: the rows of a cycle and the fields that differ", async () => {
 	const { cycle_row_value, differing_cycle_fields } = await import("/screens/conflicts/conflicts.js");
-	const mine = cycle(1, "2026-03-10", { title: "mine" });
-	const theirs = cycle(1, "2026-03-10", { title: "theirs", comment: " ", temperatureTracking: true, revision: 4 });
-	assert.deepEqual(differing_cycle_fields(mine, theirs), ["title", "temperatureTracking"]);
-	assert.deepEqual(differing_cycle_fields(null, theirs).length, 5, "deleted here: everything differs");
-	assert.equal(cycle_row_value("title", mine), "mine");
+	const mine = cycle(1, "2026-03-10", { comment: "mine" });
+	const theirs = cycle(1, "2026-03-10", { comment: " ", temperatureTracking: true, revision: 4 });
+	assert.deepEqual(differing_cycle_fields(mine, theirs), ["comment", "temperatureTracking"]);
+	assert.deepEqual(differing_cycle_fields(null, theirs).length, 4, "deleted here: everything differs");
+	assert.equal(cycle_row_value("comment", mine), "mine");
 	assert.equal(cycle_row_value("comment", theirs), null);
-	assert.equal(cycle_row_value("title", null), null);
+	assert.equal(cycle_row_value("comment", null), null);
 });

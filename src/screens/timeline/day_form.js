@@ -21,8 +21,8 @@ import { clean_label } from "../../js/model/text.js";
 import { fc_boxes_from_note, fc_boxes_unticked_by, fc_note_from_boxes, fc_note_problems, fc_note_regex } from "../../js/model/fc_notation.js";
 import { type_from_int, unsent_description } from "../../js/model/descriptions.js";
 import { day_timeline2recap } from "./recap_view.js";
-import { day_timeline2timeline, hide_method_parts, is_fc_at, show_form_parts, draw_peak_marks } from "./cycle_view.js";
-import { show_cycle_has_content } from "./cycle_editor.js";
+import { day_timeline2timeline, hide_method_parts, is_fc_at, show_form_parts, draw_peak_marks, refresh_cycle_heading } from "./cycle_view.js";
+import { cycle_delete_question, has_previous_cycle } from "./cycle_actions.js";
 import { graph_preparation_data } from "./chart_view.js";
 import { rebuild, show_conflicts, track_day, view_day } from "./timeline.js";
 import { state } from "./state.js";
@@ -77,6 +77,8 @@ export function refresh_day(date) {
 	hide_method_parts();
 	draw_peak_marks();
 	graph_preparation_data({[date]: data});
+	// the heading counts the days left to fill in
+	refresh_cycle_heading(data.cycle || shown.cycle);
 }
 
 export function go_blank_or_empty() {
@@ -233,7 +235,7 @@ export function open_menu(e, date = null) {
 		by_id("ev_counter_start_nb").value = j.counter_start;
 		by_id("ev_hidden_counter_start").value = j.counter_start;
 	}
-	if (j.day_not_observed) check("ev_jesaispas");
+	if (j.day_not_observed) check("ev_not_observed");
 	if (j.observation_paused) check("ev_observation_paused");
 	by_id("from_com").value = j.comment ?? "";
 	by_id("from_com").maxLength = moncycle_store.comment_max_chars;
@@ -270,19 +272,22 @@ function day_form_fields(form) {
 
 // The form is the full state of the day: it goes into the local copy at once and the page draws it
 // (store_changed), then the store sends it; day_sent / day_failed / show_sync_status say how it went.
-// A day that starts a cycle with a title or a comment stays a first day: the server would refuse the write (409 cycle_has_content), the
-// user deletes the cycle first. Returns whether the form can be saved (the box is ticked again when it cannot).
-function keeps_its_cycle(date, clearing) {
+// Unticking "new cycle" on the first day of a cycle deletes that cycle (its days stay): the user is asked first, and the box is ticked again
+// when they say no. A cycle with a note has it emptied first (moncycle_store.release_cycle: the server would refuse the write of the day).
+// Returns whether the form can be saved.
+function ends_its_cycle(date) {
 	const cycle = moncycle_store.cycle_starting(date);
-	if (!cycle || !(cycle.title || cycle.comment)) return true;
-	if (!clearing && by_id("ev_cycle_1st_day").checked) return true;
-	check("ev_cycle_1st_day");
-	show_cycle_has_content(cycle);
-	return false;
+	if (!cycle || by_id("ev_cycle_1st_day").checked) return true;
+	if (!confirm(cycle_delete_question(cycle))) {
+		check("ev_cycle_1st_day");
+		return false;
+	}
+	moncycle_store.release_cycle(date, dates.now_in_utc());
+	return true;
 }
 
 export function submit_menu(event) {
-	if (state.menu_opened_date !== null && !keeps_its_cycle(state.menu_opened_date, false)) return;
+	if (state.menu_opened_date !== null && !ends_its_cycle(state.menu_opened_date)) return;
 	display(by_id("jour_form_saving"), true);
 	display(by_id("jour_form_saved"), false);
 	display(by_id("jour_form_unsent"), false);
@@ -343,14 +348,19 @@ function show_temperature_unit() {
 	by_id("form_temp_unit").textContent = t("timeline.temperature_unit", {unit: unit});
 }
 
-export function suppr_day_timeline() {
+// "Delete the day": asked first. A day that starts a cycle deletes the cycle with it (its note too; the days after it join the cycle before).
+export function delete_day() {
 	let date = dates.parse(by_id("form_date").value);
 	date.setHours(9);
-	if (!keeps_its_cycle(dates.str(date), true)) return;
-	if (confirm(t("timeline.confirm_delete_day", {date: date_long(date)}))) {
-		moncycle_store.queue_delete(dates.str(date), dates.now_in_utc());
-		close_menu();
-	}
+	const day = dates.str(date);
+	const cycle = moncycle_store.cycle_starting(day);
+	let question = t("timeline.confirm_delete_day", {date: date_long(date)});
+	if (cycle) question = t(has_previous_cycle(cycle) ? "timeline.confirm_delete_first_day" : "timeline.confirm_delete_first_day_alone", {date: date_long(date)});
+	if (!confirm(question)) return;
+	const moment = dates.now_in_utc();
+	if (cycle) moncycle_store.release_cycle(day, moment);
+	moncycle_store.queue_delete(day, moment);
+	close_menu();
 }
 
 // per part of the notation: the heading of the form it is named by, and what is wrong

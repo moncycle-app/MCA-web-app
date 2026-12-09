@@ -15,7 +15,7 @@
 /* The days to check: a day changed on this device and elsewhere before it could be sent (the conflicts of js/model/store.js). Each day
 ** shows both versions side by side, the fields that differ marked; the user keeps one, for a day, a group or all of them. There can be
 ** hundreds: the days are grouped (by cycle, else by month), only the open group draws its days, a page at a time. The cycles to check
-** (a title, a comment, a first day or a type changed here and elsewhere) come first, the same way, one card each. Text goes in with
+** (a note, a first day or a type changed here and elsewhere) come first, the same way, one card each. Text goes in with
 ** textContent only. */
 import { moncycle_store } from "../../js/model/store.js";
 import { t, t_list, t_map, clock } from "../../js/core/i18n.js";
@@ -151,13 +151,13 @@ export function bulk_choose(choice, chosen, ask = (question) => window.confirm(q
 
 // --- the cycles to check ------------------------------------------------------------------------------------------------------------------
 // The rows of a cycle card: a label of the catalog (conflicts.cycle_field.*) and the field of the API it shows.
-const CYCLE_ROWS = [["start", "startDate"], ["title", "title"], ["comment", "comment"], ["method", "temperatureTracking"], ["notation", "method"]];
+const CYCLE_ROWS = [["start", "startDate"], ["comment", "comment"], ["method", "temperatureTracking"], ["notation", "method"]];
 
 export function cycle_row_value(key, cycle) {
 	if (cycle === null) return null;
 	switch (key) {
 		case "startDate": return date_long(dates.parse(cycle.startDate));
-		case "title": case "comment": return stored_cycle_text(cycle[key]);
+		case "comment": return stored_cycle_text(cycle[key]);
 		case "temperatureTracking": return cycle.temperatureTracking ? t("settings.family_symptothermal") : t("settings.family_symptomatic");
 		case "method": return cycle.method === "fertilityCare" ? t("settings.notation_fc") : t("settings.notation_symptomatic");
 	}
@@ -166,7 +166,7 @@ export function cycle_row_value(key, cycle) {
 // The fields of two cycles that differ (null: deleted), the texts in their stored form.
 export function differing_cycle_fields(mine, theirs) {
 	if (mine === null || theirs === null) return CYCLE_CONTENT.slice();
-	return CYCLE_CONTENT.filter((key) => (key === "title" || key === "comment" ? stored_cycle_text(mine[key]) !== stored_cycle_text(theirs[key]) : mine[key] !== theirs[key]));
+	return CYCLE_CONTENT.filter((key) => (key === "comment" ? stored_cycle_text(mine[key]) !== stored_cycle_text(theirs[key]) : mine[key] !== theirs[key]));
 }
 
 function cycle_card(conflict) {
