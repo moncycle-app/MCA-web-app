@@ -15,7 +15,6 @@ import * as dates from "../../js/model/dates.js";
 import { t, t_map } from "../../js/core/i18n.js";
 import { el } from "../../js/core/dom.js";
 import { cycle_heading_node, cycle_option, cycle_title_click, nfp_method_at } from "./cycle_view.js";
-import { cycle_note_recap_node } from "./cycle_actions.js";
 import { open_menu } from "./day_form.js";
 import { state } from "./state.js";
 
@@ -32,7 +31,7 @@ export function cycle2recap(c, nb, fin) {
 	}
 	const cycle_box = el("div", {id: c_id, class: "cycle_recap", "data-start": c},
 		el("div", {class: "cycle_head"}, c_title, cycle_option(c, dates.str(fin), "recap")));
-	cycle_box.append(cycle_note_recap_node(c), c_ruler, el("div", {id: "rc_days_" + c, class: "cycle_days"}));
+	cycle_box.append(c_ruler, el("div", {id: "rc_days_" + c, class: "cycle_days"}));
 	return cycle_box;
 }
 

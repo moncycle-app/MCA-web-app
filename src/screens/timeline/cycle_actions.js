@@ -175,7 +175,7 @@ function submit_not_observed(event) {
 
 /* --- the note of a cycle, under its heading -------------------------------------------------------------------------------------------- */
 // The note of a cycle in the full view: a form with one text field that looks like the text it holds; hidden when there is none (the
-// "Add a note" of the options shows it). In the compact view, the text alone (cycle_note_recap_node).
+// "Add a note" of the options shows it). The compact view shows no note.
 export function cycle_note_node(start) {
 	const cycle = moncycle_store.cycle_starting(start);
 	// (no spelling marks on the text at rest: the field checks it while it is edited)
@@ -189,28 +189,20 @@ export function cycle_note_node(start) {
 	show_note(form, cycle);
 	return form;
 }
-export function cycle_note_recap_node(start) {
-	const node = el("p", {class: "cycle_comment cycle_comment_recap", "data-start": start});
-	show_note(node, moncycle_store.cycle_starting(start));
-	return node;
-}
 
 // A note drawn again from the copy, unless it is being edited
-function show_note(node, cycle) {
+function show_note(form, cycle) {
+	if (form.classList.contains("editing")) return;
 	const text = (cycle && cycle.comment) || "";
-	if (node.matches("form")) {
-		if (node.classList.contains("editing")) return;
-		const area = node.elements["comment"];
-		area.value = text;
-		area.maxLength = moncycle_store.cycle_comment_max_chars;
-		area.readOnly = !moncycle_store.is_editable(cycle);
-		area.rows = Math.max(1, text.split("\n").length);
-	}
-	else node.textContent = text;
-	node.hidden = text === "";
+	const area = form.elements["comment"];
+	area.value = text;
+	area.maxLength = moncycle_store.cycle_comment_max_chars;
+	area.readOnly = !moncycle_store.is_editable(cycle);
+	area.rows = Math.max(1, text.split("\n").length);
+	form.hidden = text === "";
 }
 export function refresh_cycle_notes() {
-	document.querySelectorAll(".cycle_note[data-start], .cycle_comment_recap[data-start]").forEach((node) => show_note(node, moncycle_store.cycle_starting(node.dataset.start)));
+	document.querySelectorAll(".cycle_note[data-start]").forEach((node) => show_note(node, moncycle_store.cycle_starting(node.dataset.start)));
 }
 // Is a note being edited? The timeline is not drawn again meanwhile (the text would go with it).
 export function note_editing() {

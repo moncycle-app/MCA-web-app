@@ -60,6 +60,9 @@
 	--blue-wash: #5a9ee0;
 	--blue-hatch: repeating-linear-gradient(45deg, #edf6ff 0 3px, #d3eaff 3px 6px);
 	--yellow-hatch: repeating-linear-gradient(45deg, #fffae7 0 3px, #ffeda8 3px 6px);
+	--bar-neutral: #d2d2d2; /* the edge tone of the baby stamp and of the hatched strip */
+	--edge-shade: #000; /* what the timeline's day bar edge is mixed with: its stamp's colour, 15% of this */
+	--gap-hatch: repeating-linear-gradient(45deg, #ffffff 0 3px, #f2f2f2 3px 6px);
 	--hatch-edge: #b08800;
 	--hatch-wash: #f0be1e;
 	--pause: #ffd9de;
@@ -111,6 +114,9 @@
 		--white-edge: #fbfbfb;
 		--blue-ink: #8cc0f0;
 		--blue-edge: #8cc0f0;
+		--bar-neutral: #7a7a7a;
+		--edge-shade: #fff;
+		--gap-hatch: repeating-linear-gradient(45deg, #1a1a1a 0 3px, #262626 3px 6px);
 		--blue-hatch: repeating-linear-gradient(45deg, #00284f 0 3px, #001e3c 3px 6px);
 		--yellow-hatch: repeating-linear-gradient(45deg, #493b00 0 3px, #332900 3px 6px);
 		--hatch-edge: #fbca0b;

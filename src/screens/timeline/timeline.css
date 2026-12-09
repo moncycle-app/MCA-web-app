@@ -22,18 +22,21 @@
 	--stamp: var(--red);
 	--stamp-ink: var(--red-ink);
 	--edge: var(--red-edge);
+	--tone: var(--red);
 }
 
 :is(.stamp_green, .g.green) {
 	--stamp: var(--green);
 	--stamp-ink: var(--green-ink);
 	--edge: var(--green-edge);
+	--tone: var(--green);
 }
 
 :is(.stamp_yellow, .g.yellow) {
 	--stamp: var(--yellow);
 	--stamp-ink: var(--yellow-ink);
 	--edge: var(--yellow-edge);
+	--tone: var(--yellow);
 	--tint-boost: 5%;
 }
 
@@ -41,6 +44,7 @@
 	--stamp: var(--white);
 	--stamp-ink: var(--muted);
 	--edge: var(--white-edge);
+	--tone: var(--bar-neutral);
 	--wash: var(--neutral);
 }
 
@@ -48,6 +52,8 @@
 	--stamp: var(--blue-hatch);
 	--stamp-ink: var(--blue-ink);
 	--edge: var(--blue-edge);
+	--tone: var(--blue-edge);
+	--edge-weight: 40%;
 	--wash: var(--blue-wash);
 }
 
@@ -55,6 +61,8 @@
 	--stamp: var(--yellow-hatch);
 	--stamp-ink: var(--yellow-ink);
 	--edge: var(--hatch-edge);
+	--tone: var(--hatch-wash);
+	--edge-weight: 40%;
 	--wash: var(--hatch-wash);
 }
 
@@ -62,6 +70,7 @@
 	--stamp: var(--pause);
 	--stamp-ink: var(--pause-ink);
 	--edge: var(--pause-edge);
+	--tone: var(--pause-edge);
 	--wash: var(--pause-wash);
 }
 
@@ -396,6 +405,16 @@
 	text-align: center;
 }
 
+/* the header of the timeline follows the size of the rows: the logo's sub-line and the buttons (rem: 15px at the root) */
+.app_header .logo_sub {
+	font-size: .95rem;
+}
+
+.app_header :is(button, a).nav_button {
+	padding: .5rem .9rem;
+	font-size: .95rem;
+}
+
 /* --- a day of the timeline: day number, square, marks, notes ... date on the right ------------------------------------------- */
 .day {
 	--stamp: transparent;
@@ -405,9 +424,8 @@
 	align-items: start;
 	column-gap: 0.5rem;
 	min-height: 1.6667rem;
-	margin-bottom: 0.1667rem;
 	padding: 0 0.6667rem 0 0;
-	border-radius: 0.5rem;
+	border-radius: 0;
 	background-color: color-mix(in srgb, var(--wash, var(--stamp)) calc(var(--row-tint) + var(--tint-boost, 0%)), transparent);
 	font-size: 1.0833rem;
 	line-height: 1.2;
@@ -432,28 +450,26 @@
 	display: none;
 }
 
-/* what the day holds: the marks and keywords (.m) on the first line, then the comment, under them when it does not fit beside */
+/* what the day holds: the marks and keywords (.m) on the first line beside the date, the comment under them, over the date's column too */
 .day .b {
-	grid-column: 3;
-	display: flex;
-	flex-wrap: wrap;
-	align-items: baseline;
-	gap: 0.1667rem 0.5rem;
-	min-height: 1.6667rem;
-	min-width: 0;
+	display: contents;
 }
 
 .day .b > .m {
-	flex: 0 1 auto;
+	grid-column: 3;
+	grid-row: 1;
 	display: flex;
 	align-items: baseline;
 	gap: 0.5rem;
+	min-height: 1.6667rem;
 	padding-top: 0.1667rem;
+	box-sizing: border-box;
 	min-width: 0;
 }
 
 .day .j {
 	grid-column: 1;
+	grid-row: 1;
 	line-height: 1.6667rem;
 	color: var(--stamp-ink);
 	font-size: 1rem;
@@ -465,12 +481,14 @@
 /* the stamp: a square; the letter of a coloured stamp is not shown (its colour says it), a symbol is */
 .day .g {
 	grid-column: 2;
+	grid-row: 1;
 	box-sizing: border-box;
 	width: 1.6667rem;
-	height: 1.6667rem;
-	border-radius: 0.4167rem;
+	height: 1.6667rem; /* a square: the stamps of a cycle touch, the room left under it is hatched (.day::before) */
+	border-radius: 0;
 	background: var(--stamp);
-	box-shadow: inset 0 0 0 1px var(--hairline);
+	--bar-edge: color-mix(in srgb, color-mix(in srgb, var(--tone, var(--bar-neutral)) 85%, var(--edge-shade)) var(--edge-weight, 100%), transparent);
+	box-shadow: inset 1px 0 0 var(--bar-edge), inset -1px 0 0 var(--bar-edge);
 	color: transparent;
 	font-size: 1rem;
 	font-weight: 700;
@@ -483,13 +501,24 @@
 	color: var(--stamp-ink);
 }
 
+/* the ends of the cycle's days round the rows and the bar */
+.cycle_days > .day:first-child {
+	border-top-left-radius: 0.5rem;
+	border-top-right-radius: 0.5rem;
+}
+
+.cycle_days > .day:last-child {
+	border-bottom-left-radius: 0.5rem;
+	border-bottom-right-radius: 0.5rem;
+}
+
 /* the baby of a coloured stamp: its symbol shows on the colour */
 .day .g.with_baby {
 	color: var(--on-color);
 }
 
 .day .g.baby {
-	box-shadow: inset 0 0 0 1px var(--white-edge);
+	box-shadow: inset 1px 0 0 var(--bar-edge), inset -1px 0 0 var(--bar-edge);
 }
 
 .day .g.g_none {
@@ -538,6 +567,7 @@
 /* descriptions: observations as they are, sensations in bold, the ones with no type struck through */
 /* long keywords wrap inside their cell: the row grows a line */
 .day .o {
+	font-size: 0.9667rem; /* a little smaller than the row, so the keywords wrap later */
 	flex: 0 1 auto;
 	min-width: 0;
 	overflow-wrap: break-word;
@@ -619,7 +649,8 @@
 
 /* the comment: free text, one line per line typed */
 .day .c {
-	flex: 0 1 auto;
+	grid-column: 3 / -1;
+	grid-row: 2;
 	min-width: 0;
 	padding: 1px 0 0.1667rem;
 	color: var(--muted);
@@ -629,11 +660,48 @@
 	overflow-wrap: anywhere;
 }
 
-.day .c.c_lines {
-	flex-basis: 100%;
+/* under the stamp, when the row is taller than it (keywords on two lines, a comment): a hatched strip (black in the dark theme,
+   white in the light one) keeps the bar of the cycle whole */
+.day::before {
+	content: "";
+	grid-column: 2;
+	grid-row: 1 / span 2;
+	align-self: stretch; /* the row's align-items: start would give it no height */
+	margin-top: 1.6667rem; /* the stamp's height */
+	background: var(--gap-hatch);
+	--bar-edge: color-mix(in srgb, color-mix(in srgb, var(--bar-neutral) 85%, var(--edge-shade)) 40%, transparent);
+	box-shadow: inset 1px 0 0 var(--bar-edge), inset -1px 0 0 var(--bar-edge);
+}
+
+/* the ends of the bar: the first stamp of the cycle is rounded on top, the last one (or its hatched strip) at the bottom */
+.cycle_days > .day:first-child .g {
+	border-top-left-radius: 0.4167rem;
+	border-top-right-radius: 0.4167rem;
+	box-shadow: inset 0 1px 0 var(--bar-edge), inset 1px 0 0 var(--bar-edge), inset -1px 0 0 var(--bar-edge);
+}
+
+.cycle_days > .day:last-child .g {
+	border-bottom-left-radius: 0.4167rem;
+	border-bottom-right-radius: 0.4167rem;
+	box-shadow: inset 0 -1px 0 var(--bar-edge), inset 1px 0 0 var(--bar-edge), inset -1px 0 0 var(--bar-edge);
+}
+
+.cycle_days > .day:last-child::before {
+	border-bottom-left-radius: 0.4167rem;
+	border-bottom-right-radius: 0.4167rem;
+	box-shadow: inset 0 -1px 0 var(--bar-edge), inset 1px 0 0 var(--bar-edge), inset -1px 0 0 var(--bar-edge);
+}
+
+.cycle_days > .day:only-child .g {
+	box-shadow: inset 0 0 0 1px var(--bar-edge);
+}
+
+.cycle_days > .day .g.g_none {
+	box-shadow: none;
 }
 
 /* --- the mini view: a cycle per line, a column per day of cycle: the peak mark, the square, the FertilityCare note, the union --- */
+/* The squares touch: a cycle is one band of colour, rounded at its two ends, as the stamp column of the timeline. */
 .cycle_recap {
 	margin-top: 12px;
 }
@@ -648,7 +716,7 @@
 	padding-right: 24px;
 	color: var(--muted);
 	font-family: var(--font-title);
-	font-size: 12px;
+	font-size: 1rem; /* 15px: the day rows below are 1.25x, the heading keeps up */
 	font-weight: 400;
 	line-height: 1.3;
 	cursor: pointer;
@@ -662,7 +730,7 @@
 .mini_ruler {
 	display: grid;
 	grid-template-columns: repeat(var(--cycle-cols, 35), minmax(0, 1fr)); /* days per line: cycle_line_length */
-	column-gap: 1px;
+	column-gap: 0;
 }
 
 .cycle_recap .cycle_days {
@@ -698,13 +766,42 @@
 	height: auto;
 	aspect-ratio: 1;
 	margin: 1px 0;
-	border-radius: 22%;
+	border-radius: 0;
 	background: var(--stamp, var(--yellow-hatch));
-	box-shadow: inset 0 0 0 1px var(--hairline);
 	color: var(--stamp-ink);
 	font-size: 7px;
 	font-size: clamp(6px, 58cqw, 11px);
 	line-height: 1;
+}
+
+/* the two ends of the band */
+.cycle_recap .obs:first-child span.g {
+	border-radius: 4px 0 0 4px;
+}
+
+.cycle_recap .obs:last-child span.g {
+	border-radius: 0 4px 4px 0;
+}
+
+.cycle_recap .obs:only-child span.g {
+	border-radius: 4px;
+}
+
+/* a narrow window (no room beside #recap: 600px plus its 8px on each side): the band starts at the window's left edge, square there */
+@media (max-width: 616px) {
+
+	.cycle_recap :is(.cycle_days, .mini_ruler) {
+		margin-left: -8px;
+	}
+
+	.cycle_recap .obs:first-child span.g {
+		border-radius: 0;
+	}
+
+	.cycle_recap .obs:only-child span.g {
+		border-radius: 0 4px 4px 0;
+	}
+
 }
 
 /* the FertilityCare bleeding (H, M, L) on a coloured square */
@@ -716,12 +813,9 @@
 	color: var(--on-yellow);
 }
 
+/* a white square: an edge along the band only (the timeline's bar has it on its sides) */
 .cycle_recap .obs span.g.baby {
-	box-shadow: inset 0 0 0 1px var(--white-edge);
-}
-
-.cycle_recap .obs:hover span.g.baby {
-	box-shadow: inset 0 0 0 1px var(--neutral);
+	box-shadow: inset 0 1px 0 var(--bar-edge), inset 0 -1px 0 var(--bar-edge);
 }
 
 .cycle_recap .obs span.g:is(.not_observed, .empty) {
@@ -772,11 +866,6 @@
 }
 
 @media (min-width: 601px) {
-
-	.cycle_recap .cycle_days,
-	.mini_ruler {
-		column-gap: 2px;
-	}
 
 	.mini_ruler span {
 		font-size: 9px;
@@ -1586,20 +1675,6 @@ textarea.cycle_comment:hover:not(:read-only) {
 	background-color: var(--card);
 	color: var(--ink);
 	font-style: normal;
-}
-
-/* in the compact view, the text alone, two lines at most */
-.cycle_comment.cycle_comment_recap {
-	margin: 0 0 4px;
-	color: var(--muted);
-	font-size: .85em;
-	font-style: italic;
-	white-space: pre-line;
-	overflow-wrap: anywhere;
-	display: -webkit-box;
-	-webkit-line-clamp: 2;
-	-webkit-box-orient: vertical;
-	overflow: hidden;
 }
 
 /* the actions, under the figures: a toolbar of quiet text buttons (the delete form is only its button, apart at the end), then the form
