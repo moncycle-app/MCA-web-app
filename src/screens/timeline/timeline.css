@@ -401,15 +401,15 @@
 	--stamp: transparent;
 	--stamp-ink: var(--muted);
 	display: grid;
-	grid-template-columns: 22px 20px minmax(0, 1fr) auto;
+	grid-template-columns: 1.8333rem 1.6667rem minmax(0, 1fr) auto;
 	align-items: start;
-	column-gap: 6px;
-	min-height: 20px;
-	margin-bottom: 2px;
-	padding: 0 8px 0 0;
-	border-radius: 6px;
+	column-gap: 0.5rem;
+	min-height: 1.6667rem;
+	margin-bottom: 0.1667rem;
+	padding: 0 0.6667rem 0 0;
+	border-radius: 0.5rem;
 	background-color: color-mix(in srgb, var(--wash, var(--stamp)) calc(var(--row-tint) + var(--tint-boost, 0%)), transparent);
-	font-size: 13px;
+	font-size: 1.0833rem;
 	line-height: 1.2;
 	cursor: pointer;
 	-webkit-tap-highlight-color: transparent;
@@ -438,8 +438,8 @@
 	display: flex;
 	flex-wrap: wrap;
 	align-items: baseline;
-	gap: 2px 6px;
-	min-height: 20px;
+	gap: 0.1667rem 0.5rem;
+	min-height: 1.6667rem;
 	min-width: 0;
 }
 
@@ -447,16 +447,16 @@
 	flex: 0 1 auto;
 	display: flex;
 	align-items: baseline;
-	gap: 6px;
-	padding-top: 2px;
+	gap: 0.5rem;
+	padding-top: 0.1667rem;
 	min-width: 0;
 }
 
 .day .j {
 	grid-column: 1;
-	line-height: 20px;
+	line-height: 1.6667rem;
 	color: var(--stamp-ink);
-	font-size: 12px;
+	font-size: 1rem;
 	font-weight: 600;
 	font-variant-numeric: tabular-nums;
 	text-align: right;
@@ -466,15 +466,15 @@
 .day .g {
 	grid-column: 2;
 	box-sizing: border-box;
-	width: 20px;
-	height: 20px;
-	border-radius: 5px;
+	width: 1.6667rem;
+	height: 1.6667rem;
+	border-radius: 0.4167rem;
 	background: var(--stamp);
 	box-shadow: inset 0 0 0 1px var(--hairline);
 	color: transparent;
-	font-size: 12px;
+	font-size: 1rem;
 	font-weight: 700;
-	line-height: 20px;
+	line-height: 1.6667rem;
 	text-align: center;
 	overflow: hidden;
 }
@@ -502,9 +502,9 @@
 .day .d {
 	grid-column: 4;
 	grid-row: 1;
-	line-height: 20px;
+	line-height: 1.6667rem;
 	color: var(--muted);
-	font-size: 10.5px;
+	font-size: 0.875rem;
 	font-variant-numeric: tabular-nums;
 	letter-spacing: .03em;
 	text-transform: uppercase;
@@ -517,11 +517,11 @@
 
 /* the peak and the days after it (.s), the days of a counter (.n): small tags */
 .day :is(.s, .n) {
-	padding: 0 5px;
-	border-radius: 4px;
-	font-size: 11px;
+	padding: 0 0.4167rem;
+	border-radius: 0.3333rem;
+	font-size: 0.9167rem;
 	font-weight: 700;
-	line-height: 16px;
+	line-height: 1.3333rem;
 	font-variant-numeric: tabular-nums;
 }
 
@@ -553,7 +553,7 @@
 
 .day .fc {
 	font-family: var(--font-title);
-	font-size: 13px;
+	font-size: 1.0833rem;
 	font-weight: 700;
 }
 
@@ -573,13 +573,13 @@
 }
 
 .day .t {
-	padding: 0 6px;
+	padding: 0 0.5rem;
 	border-radius: 999px;
 	background-color: var(--temp);
 	color: var(--on-color);
-	font-size: 11px;
+	font-size: 0.9167rem;
 	font-weight: 600;
-	line-height: 16px;
+	line-height: 1.3333rem;
 	font-variant-numeric: tabular-nums;
 }
 
@@ -589,17 +589,17 @@
 
 .day .th {
 	color: var(--temp);
-	font-size: 11px;
+	font-size: 0.9167rem;
 	font-variant-numeric: tabular-nums;
 }
 
 .day :is(.u, .fle) {
-	font-size: 12px;
+	font-size: 1rem;
 }
 
 .day .e {
 	color: var(--stamp-ink);
-	font-size: 11px;
+	font-size: 0.9167rem;
 	font-weight: 600;
 	letter-spacing: .05em;
 	text-transform: uppercase;
@@ -607,13 +607,13 @@
 
 .day .r {
 	color: var(--stamp-ink);
-	font-size: 12px;
+	font-size: 1rem;
 	font-weight: 600;
 }
 
 .day .p {
 	color: var(--muted);
-	font-size: 12px;
+	font-size: 1rem;
 	font-style: italic;
 }
 
@@ -621,9 +621,9 @@
 .day .c {
 	flex: 0 1 auto;
 	min-width: 0;
-	padding: 1px 0 2px;
+	padding: 1px 0 0.1667rem;
 	color: var(--muted);
-	font-size: 11px;
+	font-size: 0.9167rem;
 	font-style: italic;
 	line-height: 1.15;
 	overflow-wrap: anywhere;
