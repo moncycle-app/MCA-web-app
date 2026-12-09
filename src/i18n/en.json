@@ -32,33 +32,11 @@
 	"timeline.cycle_exports_title": "Export",
 	"timeline.cycle_actions_label": "Manage the cycle",
 	"timeline.label_anonymous_export": "anonymize PDF and NFP exports",
-	"timeline.stats_kind_red": {
-		"one": "red",
-		"other": "red"
+	"timeline.stats_filled_of": {
+		"one": "{part} day charted out of {whole}",
+		"other": "{part} days charted out of {whole}"
 	},
-	"timeline.stats_kind_red._comment": "legend of the bar of the cycle's figures, after the number of days in bold: \"15 green (52%)\"",
-	"timeline.stats_kind_green": {
-		"one": "green",
-		"other": "green"
-	},
-	"timeline.stats_kind_yellow": {
-		"one": "yellow",
-		"other": "yellow"
-	},
-	"timeline.stats_kind_baby": {
-		"one": "baby",
-		"other": "baby"
-	},
-	"timeline.stats_kind_none": "no stamp",
-	"timeline.stats_kind_none._comment": "a day with a temperature or a FertilityCare note but no stamp",
-	"timeline.stats_kind_not_observed": {
-		"one": "not observed",
-		"other": "not observed"
-	},
-	"timeline.stats_kind_to_fill": "to fill in",
-	"timeline.stats_kind_paused": "paused",
-	"timeline.stats_filled": "Days charted",
-	"timeline.stats_fraction": "{part} / {whole}",
+	"timeline.stats_filled_of._comment": "the headline of the figures of a cycle; {part} and {whole} are numbers in bold, the plural follows {part}",
 	"timeline.stats_streak": "Current streak",
 	"timeline.stats_streak._comment": "the days filled in a row up to today, in the cycle under way",
 	"timeline.stats_longest_run": "Longest run charted",
@@ -170,9 +148,13 @@
 	"timeline.cycle_note_edit": "📝 Edit the note",
 	"timeline.cycle_note_label": "Cycle note",
 	"timeline.cycle_note_placeholder": "Cycle note…",
-	"timeline.cycle_move": "📅 First day",
+	"timeline.cycle_move": "📅 Change the start date",
 	"timeline.cycle_move_label": "New first day",
 	"timeline.cycle_move_submit": "Save",
+	"timeline.cycle_move_range": "Between {min} and {max}.",
+	"timeline.cycle_move_range_max": "On {max} at the latest.",
+	"timeline.cycle_move_out_range": "Choose a date between {min} and {max}: the first days of the cycles around it cannot be chosen.",
+	"timeline.cycle_move_out_range_max": "Choose a date on {max} at the latest.",
 	"timeline.cycle_not_saved_yet": "This cycle is being saved: you can change it once the app has synced (in a few seconds).",
 	"timeline.cycle_delete": "🗑️ Delete the cycle",
 	"timeline.cycle_delete_confirm": "Delete the cycle that starts on {date}? Only the cycle is deleted: all its days are kept.",

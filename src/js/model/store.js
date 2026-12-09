@@ -22,7 +22,8 @@ import { device } from "../core/device.js";
 import { blank_day, is_blank, day_from_body, day_meta, codified_fields, same_day } from "./day.js";
 import { clean_label } from "./text.js";
 import { fc_note_from_packed } from "./fc_notation.js";
-import { day_number, cycle_of, set_member, place_days, account_setting, SETTING_DEFAULTS, starts_of, cycle_at, type_at, same_cycle, cycle_patch, stored_cycle_text, cycle_finished, CYCLE_CONTENT } from "./cycles.js";
+import { day_number, cycle_of, set_member, place_days, account_setting, SETTING_DEFAULTS, starts_of, cycle_at, type_at, same_cycle, cycle_patch, stored_cycle_text, cycle_finished, CYCLE_CONTENT, start_bounds, within_start_bounds } from "./cycles.js";
+import { now as date_now, str as date_str } from "./dates.js";
 
 
 /* ===========================================================================
@@ -785,13 +786,16 @@ export const moncycle_store = {
 	// A change of a cycle (POST /api/v3/cycle/{id}, partial): `fields` holds what changed (startDate, comment: "" empties it, method,
 	// temperatureTracking). `base` is the revision the change is based on (the one the cycle had when its form opened; the copy's when not
 	// given): a change written over another keeps the first one's. Returns {ok}, {exists: id} when the new first day starts another cycle,
-	// or {} when the cycle cannot be changed here.
+	// {out_of_bounds: {min, max}} when it is not between the first days of the cycles around it (start_bounds), or {} when the cycle cannot
+	// be changed here.
 	queue_cycle_update : function (id, fields, last_write_client_utc, base) {
 		let cycle = moncycle_store.cycle_by_id(id);
 		if (!moncycle_store.is_editable(cycle)) return {};
 		if (fields.startDate && fields.startDate !== cycle.startDate) {
 			let there = moncycle_store.cycle_starting(fields.startDate);
 			if (there) return {exists : there.id};
+			let bounds = start_bounds(moncycle_store.cycles, cycle, date_str(date_now()));
+			if (!within_start_bounds(bounds, fields.startDate)) return {out_of_bounds : bounds};
 		}
 		let changed = moncycle_store.cycle_with(cycle, fields);
 		changed.lastWriteClientUtc = last_write_client_utc || null;

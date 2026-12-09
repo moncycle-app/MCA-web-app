@@ -99,6 +99,22 @@ export function structure_of(account, cycles) {
 export function starts_of(cycles) {
 	return [...new Set((cycles || []).map((cycle) => cycle.startDate))].sort().reverse();
 }
+// The dates the first day of `cycle` can move to, both included: after the first day of the cycle before it, before the first day of the
+// next one (the first days around it cannot be chosen); `today` for the latest (its own first day when it is later). The first cycle has no
+// lower bound (min ""): the days it takes in are days to fill in.
+export function start_bounds(cycles, cycle, today) {
+	const starts = (cycles || []).map((other) => other.startDate).filter((start) => start !== cycle.startDate).sort();
+	const before = starts.filter((start) => start < cycle.startDate).pop();
+	const after = starts.find((start) => start > cycle.startDate);
+	return {
+		min: before ? dates.add_days(before, 1) : "",
+		max: after ? dates.add_days(after, -1) : (cycle.startDate > today ? cycle.startDate : today),
+	};
+}
+// Is `date` (YYYY-MM-DD) within the bounds of start_bounds?
+export function within_start_bounds(bounds, date) {
+	return /^\d{4}-\d{2}-\d{2}$/.test(date || "") && (!bounds.min || date >= bounds.min) && date <= bounds.max;
+}
 // The cycle a date is in: the closest one that starts at or before it; null before the first.
 export function cycle_at(cycles, date) {
 	let found = null;

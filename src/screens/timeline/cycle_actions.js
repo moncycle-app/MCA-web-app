@@ -27,7 +27,7 @@ import * as dates from "../../js/model/dates.js";
 import { t } from "../../js/core/i18n.js";
 import { date_compact, date_long } from "../../js/model/format.js";
 import { by_id, delegate, el } from "../../js/core/dom.js";
-import { stored_cycle_text } from "../../js/model/cycles.js";
+import { stored_cycle_text, start_bounds as cycle_start_bounds, within_start_bounds } from "../../js/model/cycles.js";
 import { cycle_stats, day_runs } from "../../js/model/cycle_stats.js";
 import { close_cycle_options, open_cycle_options, refresh_open_cycle_stats, stats_method_at } from "./cycle_view.js";
 import { rebuild } from "./timeline.js";
@@ -38,17 +38,32 @@ function id_of(value) {
 	return /^[1-9][0-9]*$/.test(value) ? parseInt(value) : value;
 }
 
-// The first day a cycle can move to: after the first day of the cycle before it, before the first day of the next one (today for the latest).
-// The first cycle can move as early as wanted: the days it takes in are days to fill in.
+// The first day a cycle can move to (start_bounds of js/model/cycles.js): after the first day of the cycle before it, before the first day of
+// the next one (today for the latest), both of these excluded. The first cycle can move as early as wanted: the days it takes in are days to fill in.
 export function start_bounds(cycle) {
-	const starts = moncycle_store.cycles.map((other) => other.startDate).filter((start) => start !== cycle.startDate).sort();
-	const before = starts.filter((start) => start < cycle.startDate).pop();
-	const after = starts.find((start) => start > cycle.startDate);
-	const today = dates.str(dates.now());
-	return {
-		min: before ? dates.add_days(before, 1) : "",
-		max: after ? dates.add_days(after, -1) : (cycle.startDate > today ? cycle.startDate : today),
-	};
+	return cycle_start_bounds(moncycle_store.cycles, cycle, dates.str(dates.now()));
+}
+// The bounds in the user's words: "between ... and ...", or "... at the latest" for the first cycle; `refused` when a date is out of them
+function bounds_text(bounds, refused = false) {
+	const max = date_long(dates.parse(bounds.max));
+	if (!bounds.min) return t(refused ? "timeline.cycle_move_out_range_max" : "timeline.cycle_move_range_max", {max});
+	return t(refused ? "timeline.cycle_move_out_range" : "timeline.cycle_move_range", {min: date_long(dates.parse(bounds.min)), max});
+}
+// The field of the first day and its hint follow the bounds of the cycle as the copy has it now (a sync may have moved the cycles around
+// it since the options opened); a date out of them is refused by the form, typed or picked.
+function set_move_bounds(form, cycle) {
+	const bounds = start_bounds(cycle);
+	const input = form.elements["startDate"];
+	if (bounds.min) input.min = bounds.min;
+	else input.removeAttribute("min");
+	input.max = bounds.max;
+	form.querySelector(".cycle_move_hint").textContent = bounds_text(bounds);
+	check_move_date(input, bounds);
+	return bounds;
+}
+function check_move_date(input, bounds) {
+	const value = input.value;
+	input.setCustomValidity(!value || within_start_bounds(bounds, value) ? "" : bounds_text(bounds, true));
 }
 
 // Is there a cycle before this one? (its days join it when it is deleted)
@@ -98,12 +113,14 @@ export function fill_cycle_actions(box) {
 	row.append(el("button", {type: "button", class: "cycle_move_button", "aria-expanded": "false", disabled: !editable, text: t("timeline.cycle_move")}));
 	row.append(el("form", {class: "cycle_delete_form", action: "api/v3/cycle", method: "post"}, ...cycle_fields(cycle),
 		el("button", {type: "submit", class: "red", disabled: !editable, text: t("timeline.cycle_delete")})));
-	const bounds = start_bounds(cycle);
-	const date_input = el("input", {type: "date", name: "startDate", required: true, min: bounds.min || null, max: bounds.max || null});
+	const hint_id = "cycle_move_hint_" + box.dataset.view + "_" + cycle.startDate;
+	const date_input = el("input", {type: "date", name: "startDate", required: true, "aria-describedby": hint_id});
 	date_input.value = cycle.startDate;
 	const move_form = el("form", {class: "cycle_move_form", action: "api/v3/cycle", method: "post", hidden: true}, ...cycle_fields(cycle),
 		el("label", {}, el("span", {text: t("timeline.cycle_move_label")}), date_input),
-		el("input", {type: "submit", class: "primary", value: t("timeline.cycle_move_submit")}));
+		el("input", {type: "submit", class: "primary", value: t("timeline.cycle_move_submit")}),
+		el("p", {class: "cycle_move_hint label_info", id: hint_id}));
+	set_move_bounds(move_form, cycle);
 	box.append(row, move_form);
 	if (!editable) box.append(el("p", {class: "label_info", text: t("timeline.cycle_not_saved_yet")}));
 }
@@ -112,7 +129,19 @@ function toggle_move_form(event, button) {
 	const form = button.closest(".cycle_actions").querySelector(".cycle_move_form");
 	form.hidden = !form.hidden;
 	button.setAttribute("aria-expanded", String(!form.hidden));
-	if (!form.hidden) form.elements["startDate"].focus();
+	if (form.hidden) return;
+	const cycle = moncycle_store.cycle_by_id(id_of(form.elements["id"].value));
+	if (cycle) set_move_bounds(form, cycle);
+	form.elements["startDate"].focus();
+}
+
+// a date typed or picked out of the bounds is said at once, on the field
+function input_move_date(event, input) {
+	const form = input.form;
+	const cycle = moncycle_store.cycle_by_id(id_of(form.elements["id"].value));
+	if (!cycle) return;
+	check_move_date(input, start_bounds(cycle));
+	if (!input.validity.valid) input.reportValidity();
 }
 
 function submit_move(event) {
@@ -126,10 +155,17 @@ function submit_move(event) {
 		close_cycle_options();
 		return;
 	}
+	// the bounds again, from the copy as it is now: the form stays open with the reason when the date is out of them
+	const bounds = set_move_bounds(form, cycle);
+	if (!within_start_bounds(bounds, start)) {
+		form.elements["startDate"].reportValidity();
+		return;
+	}
 	form.elements["lastWriteClientUtc"].value = dates.now_in_utc();
 	close_cycle_options();
 	const done = moncycle_store.queue_cycle_update(id, {startDate: start}, form.elements["lastWriteClientUtc"].value, parseInt(form.elements["base"].value));
 	if (done.exists !== undefined) show_cycle_exists(start, done.exists);
+	else if (done.out_of_bounds) show_cycle_notice(bounds_text(done.out_of_bounds, true));
 	else if (!done.ok) show_cycle_notice(t("timeline.cycle_not_saved_yet"));
 }
 
@@ -323,6 +359,7 @@ export function cycle_failed(detail) {
 
 export function setup_cycle_actions(signal) {
 	delegate(document, "click", ".cycle_move_button", toggle_move_form, {signal});
+	delegate(document, "change", ".cycle_move_form input[name=startDate]", input_move_date, {signal});
 	delegate(document, "click", ".cycle_note_button", focus_note, {signal});
 	document.addEventListener("submit", submit_move, {signal});
 	document.addEventListener("submit", submit_delete, {signal});

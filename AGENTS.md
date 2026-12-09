@@ -67,11 +67,12 @@ jQuery has been removed from the project (no dependency, no `<script>`, no `src/
     (`confirm`); when the copy knows a comment, `release_cycle` queues a **release** (`POST /cycle/{id}` `{comment: ""}`, which moves no day
     revision) sent before the day, whose write then deletes the cycle; the day waits while its release has not gone. A 409
     `cycle_has_content` (a comment written elsewhere meanwhile) is dropped and said, the notice opens the cycle's options.
-    **The options of a cycle** (its heading, or its "⋯"): its days by kind and how much of it is filled in (`cycle_stats.js`: no other figure),
+    **The options of a cycle** (its heading, or its "⋯"): first how much of it is filled in, a card (`cycle_stats.js`: no other figure; the figure, a meter that repeats it, the longest run or the current one),
     beside the days left to fill in of a finished cycle a link marks them all "not observed" (`queue_not_observed`: each day kept as it is), once a question has listed their dates, a line per run of days in a row (`not_observed_question`);
-    then its actions, a toolbar of quiet text buttons (`cycle_actions.js`, forms filled when the options open): its note, its first day moved
-    within `start_bounds` (the first cycle has no lower bound), its deletion apart at the end (only the cycle goes: the question says where its
-    days go); then its exports (one segmented control, the anonymous option beside it). **The note** shows under the
+    then its exports on one line (their title, one segmented control, the anonymous option beside it); then, at the foot, its actions, a toolbar of
+    quiet text buttons (`cycle_actions.js`, forms filled when the options open): its note, its first day moved within `start_bounds` (`js/model/cycles.js`:
+    after the first day of the cycle before, before the next one's, both excluded, today at most for the latest; the first
+    cycle has no lower bound; the field's `min`/`max`, a hint, `setCustomValidity` on a typed date, checked again on submit and by `queue_cycle_update`, `{out_of_bounds}`), its deletion apart at the end (only the cycle goes: the question says where its days go). **The note** shows under the
     heading (a `textarea` that reads as text, `form.cycle_note`): a focus edits it, leaving it saves it, Escape gives it back; the timeline
     is not drawn again while it is edited (`note_editing`), and a sync updates it in place (`refresh_cycle_notes`, the comment is not part of
     `structure_of`). **The heading** says "de Nj" when every day is filled in, "– Nj à renseigner" otherwise (the number in `--yellow`), and "à auj."

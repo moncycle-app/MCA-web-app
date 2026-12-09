@@ -74,6 +74,18 @@
 	--wash: var(--pause-wash);
 }
 
+/* a very wide window: the main column widens (600px stays below 1100px, which the narrow-window rules rely on) */
+@media (min-width: 1100px) {
+	:where([data-screen="timeline"]) :is(#timeline, #recap) {
+		max-width: 760px;
+	}
+}
+@media (min-width: 1600px) {
+	:where([data-screen="timeline"]) :is(#timeline, #recap) {
+		max-width: 900px;
+	}
+}
+
 /* --- the page around the cycles --------------------------------------------------------------------------------------------- */
 :where([data-screen="timeline"]) :is(#timeline, #recap) {
 	padding-left: 8px;
@@ -317,28 +329,27 @@
 	}
 }
 
-/* a part of the options under a hairline, with a small title */
-.cycle_section {
+/* The options, top to bottom: the figures (a card), the exports (one line), the actions (a toolbar at the foot, under a hairline) */
+
+/* the exports: a small title, the three formats as one segmented control, the option beside them, all on one line when it fits */
+.cycle_export_block {
 	margin-top: 12px;
-	padding-top: 10px;
-	border-top: 1px solid var(--hairline);
+}
+
+.cycle_export_row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
 }
 
 .cycle_section_title {
-	margin: 0 0 6px;
+	margin: 0;
 	color: var(--muted);
 	font-size: 11px;
 	font-weight: 700;
 	letter-spacing: .08em;
 	text-transform: uppercase;
-}
-
-/* the exports: the three formats as one segmented control, the option beside it */
-.cycle_export_row {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 8px 14px;
 }
 
 .cycle_exports {
@@ -450,20 +461,30 @@
 	display: none;
 }
 
-/* what the day holds: the marks and keywords (.m) on the first line beside the date, the comment under them, over the date's column too */
+/* what the day holds, beside the date: the marks and keywords (.m) on the first line, then the comment, beside them when both fit
+   on the line, under them otherwise */
 .day .b {
-	display: contents;
-}
-
-.day .b > .m {
 	grid-column: 3;
 	grid-row: 1;
 	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0 0.5rem;
+	min-height: 1.6667rem;
+	min-width: 0;
+}
+
+/* no mark and no keyword: no block, so that the comment starts where they would */
+.day .b > .m:not(:has(> :not(:empty))) {
+	display: none;
+}
+
+.day .b > .m {
+	flex: 0 1 auto;
+	display: flex;
 	align-items: baseline;
 	gap: 0.5rem;
-	min-height: 1.6667rem;
 	padding-top: 0.1667rem;
-	box-sizing: border-box;
 	min-width: 0;
 }
 
@@ -478,13 +499,33 @@
 	text-align: right;
 }
 
+/* the bar: the stamp's column over the whole row; the room under the square, when the row is taller than it (keywords on two lines,
+   a comment), is hatched (black in the dark theme, white in the light one) and keeps the bar of the cycle whole. It clips what it holds,
+   so the end of a cycle is rounded on the square or on the hatched strip, whichever ends the row. */
+.day .bar {
+	grid-column: 2;
+	grid-row: 1 / span 2;
+	align-self: stretch; /* the row's align-items: start would give it no height */
+	position: relative;
+	overflow: hidden;
+}
+
+.day .bar::after {
+	content: "";
+	position: absolute;
+	inset: 1.6667rem 0 0; /* under the square */
+	background: var(--gap-hatch);
+	--bar-edge: color-mix(in srgb, color-mix(in srgb, var(--bar-neutral) 85%, var(--edge-shade)) 40%, transparent);
+	box-shadow: inset 1px 0 0 var(--bar-edge), inset -1px 0 0 var(--bar-edge);
+	border-radius: inherit;
+}
+
 /* the stamp: a square; the letter of a coloured stamp is not shown (its colour says it), a symbol is */
 .day .g {
-	grid-column: 2;
-	grid-row: 1;
+	display: block;
 	box-sizing: border-box;
 	width: 1.6667rem;
-	height: 1.6667rem; /* a square: the stamps of a cycle touch, the room left under it is hatched (.day::before) */
+	height: 1.6667rem; /* a square: the stamps of a cycle touch */
 	border-radius: 0;
 	background: var(--stamp);
 	--bar-edge: color-mix(in srgb, color-mix(in srgb, var(--tone, var(--bar-neutral)) 85%, var(--edge-shade)) var(--edge-weight, 100%), transparent);
@@ -647,10 +688,9 @@
 	font-style: italic;
 }
 
-/* the comment: free text, one line per line typed */
+/* the comment: free text, one line per line typed; a comment of several lines always goes under the marks */
 .day .c {
-	grid-column: 3 / -1;
-	grid-row: 2;
+	flex: 0 1 auto;
 	min-width: 0;
 	padding: 1px 0 0.1667rem;
 	color: var(--muted);
@@ -660,35 +700,31 @@
 	overflow-wrap: anywhere;
 }
 
-/* under the stamp, when the row is taller than it (keywords on two lines, a comment): a hatched strip (black in the dark theme,
-   white in the light one) keeps the bar of the cycle whole */
-.day::before {
-	content: "";
-	grid-column: 2;
-	grid-row: 1 / span 2;
-	align-self: stretch; /* the row's align-items: start would give it no height */
-	margin-top: 1.6667rem; /* the stamp's height */
-	background: var(--gap-hatch);
-	--bar-edge: color-mix(in srgb, color-mix(in srgb, var(--bar-neutral) 85%, var(--edge-shade)) 40%, transparent);
-	box-shadow: inset 1px 0 0 var(--bar-edge), inset -1px 0 0 var(--bar-edge);
+.day .c.c_lines {
+	flex-basis: 100%;
 }
 
-/* the ends of the bar: the first stamp of the cycle is rounded on top, the last one (or its hatched strip) at the bottom */
-.cycle_days > .day:first-child .g {
+/* the ends of the bar: rounded on top at the first day of the cycle (always its square), at the bottom at the last day, which
+   is the square or, under it, the hatched strip: the bar rounds and clips them, the square stays square against the strip */
+.cycle_days > .day:first-child :is(.bar, .g) {
 	border-top-left-radius: 0.4167rem;
 	border-top-right-radius: 0.4167rem;
+}
+
+.cycle_days > .day:first-child .g {
 	box-shadow: inset 0 1px 0 var(--bar-edge), inset 1px 0 0 var(--bar-edge), inset -1px 0 0 var(--bar-edge);
 }
 
-.cycle_days > .day:last-child .g {
+.cycle_days > .day:last-child .bar {
 	border-bottom-left-radius: 0.4167rem;
 	border-bottom-right-radius: 0.4167rem;
+}
+
+.cycle_days > .day:last-child .g {
 	box-shadow: inset 0 -1px 0 var(--bar-edge), inset 1px 0 0 var(--bar-edge), inset -1px 0 0 var(--bar-edge);
 }
 
-.cycle_days > .day:last-child::before {
-	border-bottom-left-radius: 0.4167rem;
-	border-bottom-right-radius: 0.4167rem;
+.cycle_days > .day:last-child .bar::after {
 	box-shadow: inset 0 -1px 0 var(--bar-edge), inset 1px 0 0 var(--bar-edge), inset -1px 0 0 var(--bar-edge);
 }
 
@@ -763,8 +799,7 @@
 .cycle_recap .obs span.g {
 	display: grid;
 	place-items: center;
-	height: auto;
-	aspect-ratio: 1;
+	height: 1.6em; /* not a square: the band's thickness follows the size of the emoji (font-size below), not the column's width */
 	margin: 1px 0;
 	border-radius: 0;
 	background: var(--stamp, var(--yellow-hatch));
@@ -818,8 +853,14 @@
 	box-shadow: inset 0 1px 0 var(--bar-edge), inset 0 -1px 0 var(--bar-edge);
 }
 
-.cycle_recap .obs span.g:is(.not_observed, .empty) {
-	background-size: 6px 6px;
+/* the hatching is drawn in each day from corner to corner, six stripes along its width: the stripes leave a day at the height
+   where they enter the next, so the diagonals line up and join along the band (the angle follows the day's shape) */
+.cycle_recap .obs span.g.not_observed {
+	background: repeating-linear-gradient(to top right, var(--blue-hatch-a) 0 8.3333%, var(--blue-hatch-b) 8.3333% 16.6667%);
+}
+
+.cycle_recap .obs span.g:is(.ar, .empty) {
+	background: repeating-linear-gradient(to top right, var(--yellow-hatch-a) 0 8.3333%, var(--yellow-hatch-b) 8.3333% 16.6667%);
 }
 
 /* the day under the pointer: its edge takes a darker shade of its stamp */
@@ -841,6 +882,14 @@
 
 .cycle_recap .obs .c {
 	font-weight: 400;
+}
+
+/* the peak emoji above the band grows with the column; its box keeps the height of the day numbers (9px) so the squares stay
+   aligned, the emoji overflows it (lifted a little so it does not reach the band) */
+.cycle_recap .obs .s.j_pic {
+	overflow: visible;
+	font-size: clamp(9px, 85cqw, 15px);
+	transform: translateY(-2px);
 }
 
 /* the day numbers over a cycle, under its title when it is open */
@@ -1460,12 +1509,10 @@
 	display: none;
 }
 
-/* the figures of the cycle, under the exports. Every figure reads the same: a label in grey, the figure in bold on the right, and what
-** goes with it (a share, a range, the days it is about) lighter, in brackets */
+/* the figures of the cycle, first in its options (the heading's line is above them: no line of their own). Every figure reads the same:
+** a label in grey, the figure in bold on the right, and what goes with it (a share, a range, the days it is about) lighter, in brackets */
 .cycle_stats_body {
-	margin-top: 10px;
 	padding-top: 10px;
-	border-top: 1px solid var(--line);
 	font-variant-numeric: tabular-nums;
 }
 
@@ -1474,61 +1521,12 @@
 	font-weight: 400;
 }
 
-/* the days of the cycle by kind: one segment per kind, coloured as the timeline draws it */
-.stats_bar {
-	display: flex;
-	gap: 2px;
-	height: 10px;
-	overflow: hidden;
-	border-radius: 5px;
-}
-
-.stats_seg {
-	min-width: 4px;
-	background: var(--stamp, var(--neutral));
-	box-shadow: inset 0 0 0 1px var(--edge, transparent);
-}
-
-.stats_legend {
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(14em, 1fr));
-	gap: 3px 12px;
-	margin: 6px 0 0;
-	padding: 0;
-	list-style: none;
-	font-size: 12px;
-}
-
-.stats_key {
-	display: flex;
-	align-items: baseline;
-	gap: 5px;
-	white-space: nowrap;
-}
-
-.stats_dot {
-	flex: none;
-	align-self: center;
-	width: 8px;
-	height: 8px;
-	border-radius: 2px;
-	background: var(--stamp, var(--neutral));
-	box-shadow: inset 0 0 0 1px var(--edge, transparent);
-}
-
-/* a day with no stamp but a temperature or a note: an empty square in the timeline (.g_none) */
-:is(.stats_seg, .stats_dot).stamp_none {
-	border: 1px dashed color-mix(in srgb, var(--muted) 60%, transparent);
-	box-sizing: border-box;
-	background: none;
-	box-shadow: none;
-}
-
 .stats_rows {
 	display: grid;
 	grid-template-columns: auto 1fr;
 	gap: 3px 14px;
-	margin: 8px 0 0;
+	margin: 6px 0 0;
+	font-size: 12px;
 }
 
 .stats_rows dt {
@@ -1543,8 +1541,7 @@
 
 /* how much of the cycle is filled in: a card, green once every day is; the days still to fill in look like the timeline's (.stamp_ar) */
 .stats_fill {
-	margin-top: 10px;
-	padding: 8px 10px;
+	padding: 10px 12px;
 	border-radius: var(--radius-s);
 	background-color: var(--card);
 }
@@ -1553,12 +1550,38 @@
 	background-color: var(--green-soft);
 }
 
-.stats_fill .stats_rows {
+/* its headline: the label, the figure at the end of the line */
+.stats_head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 2px 14px;
 	margin: 0;
 }
 
+/* one size for the whole line: the numbers in bold, the words in the text's colour */
+.stats_head b {
+	font-weight: 700;
+}
+
+/* the meter: green for the days filled in, the rest hatched as a day to fill in (it repeats the figure: hidden from screen readers) */
+.stats_meter {
+	display: flex;
+	height: 6px;
+	margin-top: 8px;
+	border-radius: 999px;
+	background: var(--yellow-hatch);
+	overflow: hidden;
+}
+
+.stats_meter_fill {
+	border-radius: 999px;
+	background-color: var(--green);
+}
+
 .stats_message {
-	margin: 6px 0 0;
+	margin: 8px 0 0;
 }
 
 .stats_todo {
@@ -1677,12 +1700,16 @@ textarea.cycle_comment:hover:not(:read-only) {
 	font-style: normal;
 }
 
-/* the actions, under the figures: a toolbar of quiet text buttons (the delete form is only its button, apart at the end), then the form
-** that moves the first day */
+/* the actions, at the foot of the options under a hairline: a toolbar of quiet text buttons (the delete form is only its button, apart at
+** the end), then the form that moves the first day */
 .cycle_actions {
 	margin-top: 12px;
-	padding-top: 8px;
+	padding-top: 6px;
 	border-top: 1px solid var(--hairline);
+}
+
+.cycle_actions:empty {
+	display: none;
 }
 
 .cycle_actions_row {
@@ -1739,15 +1766,31 @@ textarea.cycle_comment:hover:not(:read-only) {
 	gap: 6px;
 }
 
+/* the dates the first day can move to, on a line of its own */
+.cycle_move_form .cycle_move_hint {
+	flex-basis: 100%;
+	margin: 0;
+}
+
 /* beside the days to fill in of a finished cycle */
 .cycle_not_observed_form {
 	display: contents;
 }
 
-.cycle_not_observed_form button.link_button {
-	margin-left: 4px;
+/* an action on all of them, not a day: a solid button at the end of the line of chips */
+.stats_todo .cycle_not_observed_button {
+	margin-left: auto;
+	padding: 3px 10px;
+	border: 0;
+	border-radius: var(--radius-s);
+	background-color: var(--chip);
+	color: var(--yellow-ink);
 	font-size: 12px;
-	text-decoration: none;
+	font-weight: 600;
+}
+
+.stats_todo .cycle_not_observed_button:hover {
+	background-color: color-mix(in srgb, var(--hatch-wash) 28%, var(--chip));
 }
 
 /* the heading of a cycle with days left to fill in: their number in the yellow of a day to fill in (the stamp's own, bright: the words

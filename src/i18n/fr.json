@@ -32,33 +32,11 @@
 	"timeline.cycle_exports_title": "Exporter",
 	"timeline.cycle_actions_label": "Gérer le cycle",
 	"timeline.label_anonymous_export": "anonymiser les exports PDF et NFP",
-	"timeline.stats_kind_red": {
-		"one": "rouge",
-		"other": "rouges"
+	"timeline.stats_filled_of": {
+		"one": "{part} jour renseigné sur {whole}",
+		"other": "{part} jours renseignés sur {whole}"
 	},
-	"timeline.stats_kind_red._comment": "legend of the bar of the cycle's figures, after the number of days in bold: \"15 verts (52 %)\"",
-	"timeline.stats_kind_green": {
-		"one": "vert",
-		"other": "verts"
-	},
-	"timeline.stats_kind_yellow": {
-		"one": "jaune",
-		"other": "jaunes"
-	},
-	"timeline.stats_kind_baby": {
-		"one": "bébé",
-		"other": "bébés"
-	},
-	"timeline.stats_kind_none": "sans gommette",
-	"timeline.stats_kind_none._comment": "a day with a temperature or a FertilityCare note but no stamp",
-	"timeline.stats_kind_not_observed": {
-		"one": "non observé",
-		"other": "non observés"
-	},
-	"timeline.stats_kind_to_fill": "à renseigner",
-	"timeline.stats_kind_paused": "en pause",
-	"timeline.stats_filled": "Jours renseignés",
-	"timeline.stats_fraction": "{part} / {whole}",
+	"timeline.stats_filled_of._comment": "the headline of the figures of a cycle; {part} and {whole} are numbers in bold, the plural follows {part}",
 	"timeline.stats_streak": "Série en cours",
 	"timeline.stats_streak._comment": "the days filled in a row up to today, in the cycle under way",
 	"timeline.stats_longest_run": "Plus longue série renseignée",
@@ -170,9 +148,13 @@
 	"timeline.cycle_note_edit": "📝 Modifier la note",
 	"timeline.cycle_note_label": "Note du cycle",
 	"timeline.cycle_note_placeholder": "Note du cycle…",
-	"timeline.cycle_move": "📅 Date de début",
+	"timeline.cycle_move": "📅 Modifier la date de début",
 	"timeline.cycle_move_label": "Nouveau premier jour",
 	"timeline.cycle_move_submit": "Valider",
+	"timeline.cycle_move_range": "Entre le {min} et le {max}.",
+	"timeline.cycle_move_range_max": "Au plus tard le {max}.",
+	"timeline.cycle_move_out_range": "Choisissez une date entre le {min} et le {max} : les premiers jours des cycles voisins ne peuvent pas être choisis.",
+	"timeline.cycle_move_out_range_max": "Choisissez une date au plus tard le {max}.",
 	"timeline.cycle_not_saved_yet": "Ce cycle est en cours d’enregistrement : vous pourrez le modifier une fois l’application synchronisée (dans quelques secondes).",
 	"timeline.cycle_delete": "🗑️ Supprimer le cycle",
 	"timeline.cycle_delete_confirm": "Supprimer le cycle qui commence le {date} ? Seul le cycle est supprimé : tous ses jours sont conservés.",

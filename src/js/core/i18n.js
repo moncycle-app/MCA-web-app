@@ -170,7 +170,8 @@ export function t_list(key) {
 }
 export function t_node(key, slots = {}) {
 	const fragment = document.createDocumentFragment();
-	const text = t(key);
+	// a `count` among the slots picks the plural form, as t() does
+	const text = t(key, slots.count === undefined ? undefined : {count: slots.count});
 	const pattern = /\{([a-z_0-9]+)\}/g;
 	const used = new Set();
 	let from = 0;

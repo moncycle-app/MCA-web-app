@@ -45,7 +45,6 @@ test("the heading of the cycle under way: up to today, the days left to fill in"
 	await expect(title.locator(".cycle_fin")).toHaveText(/auj|today/i);
 	// the figures stay, the comparison with the cycles before is gone; the type of a cycle is changed in the settings only
 	await open_options(page, days_ago(4));
-	await expect(options(page, days_ago(4)).locator(".stats_bar")).toBeVisible();
 	await expect(options(page, days_ago(4)).locator(".stats_compare")).toHaveCount(0);
 	await expect(options(page, days_ago(4)).locator(".cycle_not_observed_form")).toHaveCount(0);
 	await expect(page.locator("#cycle_editor")).toHaveCount(0);

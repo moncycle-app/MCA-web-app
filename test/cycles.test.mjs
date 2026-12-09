@@ -366,8 +366,28 @@ test("the actions of a cycle: its first day moves between the first days around 
 	assert.deepEqual(start_bounds(store.cycle_by_id(1)), { min: "", max: "2026-03-09" }, "the first cycle can move as early as wanted");
 	assert.deepEqual(start_bounds(store.cycle_by_id(2)), { min: "2026-02-11", max: "2026-04-09" });
 	assert.equal(start_bounds(store.cycle_by_id(3)).min, "2026-03-11");
+	const { start_bounds: bounds_of, within_start_bounds } = cycles;
+	const list = store.cycles;
+	assert.deepEqual(bounds_of(list, store.cycle_by_id(3), "2026-05-20"), { min: "2026-03-11", max: "2026-05-20" }, "the latest: today at the most");
+	const middle = bounds_of(list, store.cycle_by_id(2), "2026-05-20");
+	assert.equal(within_start_bounds(middle, "2026-02-10"), false, "the first day of the cycle before cannot be chosen");
+	assert.equal(within_start_bounds(middle, "2026-04-10"), false, "nor the one of the next cycle");
+	assert.equal(within_start_bounds(middle, "2026-02-11"), true);
+	assert.equal(within_start_bounds(middle, "2026-04-09"), true);
+	assert.equal(within_start_bounds(bounds_of(list, store.cycle_by_id(1), "2026-05-20"), "2020-01-01"), true, "the first cycle: no lower bound");
+	assert.equal(within_start_bounds(middle, ""), false);
 	assert.equal(has_previous_cycle(store.cycle_by_id(1)), false);
 	assert.equal(has_previous_cycle(store.cycle_by_id(2)), true);
+});
+
+test("a first day moved out of its bounds is not queued", () => {
+	store.set_cycles([cycle(3, "2026-04-10"), cycle(2, "2026-03-10"), cycle(1, "2026-02-10")]);
+	const before = store.pending_cycles.length;
+	const done = store.queue_cycle_update(2, { startDate: "2026-04-20" }, null, 1);
+	assert.deepEqual(done.out_of_bounds, { min: "2026-02-11", max: "2026-04-09" });
+	assert.equal(store.pending_cycles.length, before);
+	assert.equal(store.cycle_by_id(2).startDate, "2026-03-10");
+	assert.equal(store.queue_cycle_update(3, { startDate: "2099-01-01" }, null, 1).out_of_bounds !== undefined, true, "not after today");
 });
 
 test("marking the days left \"not observed\" asks with their dates, one line per run of days in a row, the rest counted", async () => {

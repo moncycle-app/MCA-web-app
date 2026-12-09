@@ -19,7 +19,7 @@ import { date_compact, format_temperature } from "../../js/model/format.js";
 import { heat as temperature_heat } from "../../js/model/temperature.js";
 import { by_id, el, display } from "../../js/core/dom.js";
 import { counter_days, nfp_method_from_api, peak_follow_days, type_name } from "../../js/model/cycles.js";
-import { cycle_stats, fill_level, filled_percent, percent, todo_runs } from "../../js/model/cycle_stats.js";
+import { cycle_stats, fill_level, filled_percent, todo_runs } from "../../js/model/cycle_stats.js";
 import { description_cell } from "./recap_view.js";
 import { close_menu, open_menu } from "./day_form.js";
 import { cycle_actions_box, cycle_note_node, fill_cycle_actions, show_cycle_exists } from "./cycle_actions.js";
@@ -186,9 +186,9 @@ export function cycle_option(c_date_str, c_end_str, view) {
 	// the grid row of the options goes from 0 to its height (timeline.css), so what is inside sits in a block that can shrink to nothing
 	const inner = el("div", {class: "cycle_options_inner"});
 	options.append(inner);
-	// the figures, then the actions (its note, its first day, its deletion: cycle_actions.js), drawn when the box opens from the copy as
-	// it is then (fill_cycle_stats, fill_cycle_actions), then the exports
-	inner.append(el("div", {class: "cycle_stats", "data-from": c_date_str, "data-to": c_end_str}), cycle_actions_box(c_date_str, view));
+	// the figures, then the exports, then the actions at the foot (its note, its first day, its deletion: cycle_actions.js); the figures
+	// and the actions are drawn when the box opens, from the copy as it is then (fill_cycle_stats, fill_cycle_actions)
+	inner.append(el("div", {class: "cycle_stats", "data-from": c_date_str, "data-to": c_end_str}));
 	// the address carries the format, the period and the option; a click fetches the file and saves it (download_export)
 	const nfp_link = el("a", {id: `nfp_but_${id_suffix}_${view}`, class: "button", href: `${moncycle_config.api_url("/export/nfp")}?from=${c_date_str}&to=${c_end_str}&anonymous=false`, text: t("timeline.but_export_nfp")});
 	const csv_link = el("a", {class: "button", href: `${moncycle_config.api_url("/export/csv")}?from=${c_date_str}&to=${c_end_str}`, text: t("timeline.but_export_csv")});
@@ -211,13 +211,14 @@ export function cycle_option(c_date_str, c_end_str, view) {
 	let has_untyped = Object.keys(moncycle_store.days).some(function (date) {
 		return date >= c_date_str && date <= c_end_str && (moncycle_store.days[date].freeOther || []).length > 0;
 	});
-	// one block: its title, the three formats side by side, the option of the PDF and NFP files beside them
-	const block = el("section", {class: "cycle_section cycle_export_block"},
-		el("h3", {class: "cycle_section_title", text: t("timeline.cycle_exports_title")}),
-		el("div", {class: "cycle_export_row"}, exports,
+	// one line: its title, the three formats side by side, the option of the PDF and NFP files beside them
+	const block = el("section", {class: "cycle_export_block"},
+		el("div", {class: "cycle_export_row"},
+			el("h3", {class: "cycle_section_title", text: t("timeline.cycle_exports_title")}),
+			exports,
 			el("div", {class: "cycle_anonymous"}, anonymous_checkbox, el("label", {for: `anonymous_${id_suffix}_${view}`, class: "label_anonymous_export", text: t("timeline.label_anonymous_export")}))));
 	if (has_untyped) block.append(el("p", {class: "unknown_type_note", text: t("timeline.unknown_type_note")}));
-	inner.append(block);
+	inner.append(block, cycle_actions_box(c_date_str, view));
 	return options;
 }
 
@@ -242,35 +243,6 @@ function stats_row(list, label, main, ...aside) {
 	list.append(el("dt", {text: label}), el("dd", {}, ...figure(main, ...aside)));
 }
 
-// The kinds of day (cycle_stats.js day_kind), the class of their colour (timeline.css) and their name. The order here is only the one of
-// kinds with as many days as each other.
-const DAY_KINDS = [
-	{kind: "R", css: "stamp_red", key: "timeline.stats_kind_red"},
-	{kind: "G", css: "stamp_green", key: "timeline.stats_kind_green"},
-	{kind: "Y", css: "stamp_yellow", key: "timeline.stats_kind_yellow"},
-	{kind: "BB", css: "stamp_baby", key: "timeline.stats_kind_baby"},
-	{kind: "none", css: "stamp_none", key: "timeline.stats_kind_none"},
-	{kind: "not_observed", css: "stamp_not_observed", key: "timeline.stats_kind_not_observed"},
-	{kind: "to_fill", css: "stamp_ar", key: "timeline.stats_kind_to_fill"},
-	{kind: "paused", css: "stamp_pause", key: "timeline.stats_kind_paused"},
-];
-
-// one bar, one segment per kind of day, as wide as its days and the largest first (the sort is stable: equals keep the order of DAY_KINDS);
-// the legend follows the bar and gives the days and their share of the cycle
-function kinds_nodes(stats) {
-	const days = (kind) => stats.kinds[kind.kind];
-	const bar = el("div", {class: "stats_bar", "aria-hidden": "true"});
-	const legend = el("ul", {class: "stats_legend"});
-	DAY_KINDS.filter((kind) => days(kind)).sort((a, b) => days(b) - days(a)).forEach((kind) => {
-		const segment = el("span", {class: `stats_seg ${kind.css}`});
-		segment.style.flexGrow = String(days(kind));
-		bar.append(segment);
-		legend.append(el("li", {class: "stats_key"}, el("span", {class: `stats_dot ${kind.css}`}),
-			el("span", {}, el("b", {text: number(days(kind))}), " " + t(kind.key, {count: days(kind)}) + " ", aside_node([share(percent(days(kind), stats.total))]))));
-	});
-	return [bar, legend];
-}
-
 // How much of the cycle is filled in and a word about it, then the days still to fill in: a tap on one opens it in the day form. A finished
 // cycle can have them all marked "not observed" at once (a form: its period, cycle_actions.js sends it).
 const FILL_MESSAGES = {"95": "timeline.stats_fill_95", "90": "timeline.stats_fill_90", "80": "timeline.stats_fill_80", "60": "timeline.stats_fill_60", "low": "timeline.stats_fill_low"};
@@ -279,16 +251,28 @@ const TODO_SHOWN = 10;
 function fill_node(stats, from, to, ongoing) {
 	const left = stats.kinds.to_fill;
 	const filled = stats.total - left;
-	const rows = el("dl", {class: "stats_rows"});
-	stats_row(rows, t("timeline.stats_filled"), t("timeline.stats_fraction", {part: number(filled), whole: number(stats.total)}), share(filled_percent(stats)));
+	const percent_filled = filled_percent(stats);
+	// the headline, one sentence and its share at the end of the line ("27 days charted out of 32 … 84 %"), then a meter of it (the rest
+	// hatched as a day to fill in); the text says it all
+	const head = el("p", {class: "stats_head"},
+		el("span", {class: "stats_label"}, t_node("timeline.stats_filled_of", {count: filled, part: el("b", {text: number(filled)}), whole: el("b", {text: number(stats.total)})})),
+		el("b", {class: "stats_share", text: share(percent_filled)}));
+	const bar = el("span", {class: "stats_meter_fill"});
+	bar.style.width = `${Math.max(0, Math.min(100, percent_filled))}%`;
+	const meter = el("div", {class: "stats_meter", "aria-hidden": "true"}, bar);
+	const box = el("div", {class: left ? "stats_fill" : "stats_fill full"}, head, meter);
 	// the days filled in a row, when the cycle has a gap: up to today in the cycle under way, the most of them in another
 	const in_a_row = ongoing ? stats.streak : stats.longest;
-	if (in_a_row > 1 && in_a_row < filled) stats_row(rows, t(ongoing ? "timeline.stats_streak" : "timeline.stats_longest_run"), days_text(in_a_row));
+	if (in_a_row > 1 && in_a_row < filled) {
+		const rows = el("dl", {class: "stats_rows"});
+		stats_row(rows, t(ongoing ? "timeline.stats_streak" : "timeline.stats_longest_run"), days_text(in_a_row));
+		box.append(rows);
+	}
 	let message;
 	if (!left) message = t(ongoing ? "timeline.stats_fill_full_ongoing" : "timeline.stats_fill_full");
 	else if (ongoing && left == 1 && stats.to_fill[0] == stats.total) message = t("timeline.stats_fill_today");
-	else message = t(FILL_MESSAGES[fill_level(filled_percent(stats))], {count: left});
-	const box = el("div", {class: left ? "stats_fill" : "stats_fill full"}, rows, el("p", {class: "stats_message", text: message}));
+	else message = t(FILL_MESSAGES[fill_level(percent_filled)], {count: left});
+	box.append(el("p", {class: "stats_message", text: message}));
 	if (!left) return box;
 	const runs = todo_runs(stats.to_fill);
 	const todo = el("div", {class: "stats_todo", role: "group", "aria-label": t("timeline.stats_todo_label")});
@@ -305,18 +289,18 @@ function fill_node(stats, from, to, ongoing) {
 			el("input", {type: "hidden", name: "from", value: from}),
 			el("input", {type: "hidden", name: "to", value: to}),
 			el("input", {type: "hidden", name: "lastWriteClientUtc", value: ""}),
-			el("button", {type: "submit", class: "link_button", text: t("timeline.cycle_fill_not_observed")})));
+			el("button", {type: "submit", class: "cycle_not_observed_button", text: t("timeline.cycle_fill_not_observed")})));
 	}
 	box.append(todo);
 	return box;
 }
 
-// The figures of one cycle (cycle_stats.js), from the local copy: its days by kind and how much of it is filled in. Every figure is text.
+// The figures of one cycle (cycle_stats.js), from the local copy: how much of it is filled in. Every figure is text.
 function cycle_stats_node(from, to) {
 	const stats = cycle_stats(moncycle_store.days, from, to, stats_method_at(from));
 	// the cycle under way: it ends today, and no pause closed it
 	const ongoing = to == dates.str(dates.now()) && !stats.kinds.paused;
-	return el("div", {class: "cycle_stats_body"}, ...kinds_nodes(stats), fill_node(stats, from, to, ongoing));
+	return el("div", {class: "cycle_stats_body"}, fill_node(stats, from, to, ongoing));
 }
 
 function fill_cycle_stats(options) {
@@ -472,14 +456,21 @@ export function day_timeline2timeline(j) {
 }
 
 // The row is a grid: day number, square, what the day holds, date (timeline.css). What it holds is one cell: its marks and keywords
-// in a block that stays on the first line (long keywords wrap inside it), then the comment, which moves under them when it does not
-// fit beside them. The date stays on the first line.
+// in a block that stays on the first line (long keywords wrap inside it), then the comment: beside them when both fit on the line,
+// under them otherwise (timeline.css), and always under a comment of several lines. The date stays on the first line. The square sits in a bar (.bar) that
+// spans the row, hatched under the square when the row is taller, and rounded at the ends of the cycle whatever the row's height.
 function with_body(row) {
 	const main = el("span", {class: "m"});
 	const body = el("span", {class: "b"}, main);
 	[...row.children].forEach((cell) => {
 		if (cell.matches(".c")) body.append(cell);
-		else if (!cell.matches(".d, .j, .g")) main.append(cell);
+		else if (cell.matches(".g")) {
+			// the bar takes the square's place, then the square goes into it (built with it, the square would leave the row first)
+			const bar = el("span", {class: "bar"});
+			cell.replaceWith(bar);
+			bar.append(cell);
+		}
+		else if (!cell.matches(".d, .j")) main.append(cell);
 	});
 	row.append(body);
 	return row;
