@@ -135,6 +135,8 @@ test("the timeline reads its order, and redraws when a format changes", () => {
 });
 
 test("an answer of POST /account replaces the account of the copy, which keeps its lists and the news address", () => {
+	// (the first days of the copy are the startDate of its cycles)
+	store.cycles = [{ id: 1, startDate: "2026-03-01", title: null, comment: null, method: "cervicalMucus", temperatureTracking: false, finished: false, revision: 1 }];
 	store.account = { ...account(), allCyclesFirstDay: ["2026-03-01"], allObservationPausedDates: ["2026-03-05"], newsUrl: "https://news.example/n.json", customSettings: { "app.x": 1 } };
 	store.account_saved({ ...account({ temperatureUnit: setting("F") }), nickname: "New", customSettings: { "app.x": 2 } });
 	assert.equal(store.account.nickname, "New");

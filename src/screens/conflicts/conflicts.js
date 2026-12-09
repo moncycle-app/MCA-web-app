@@ -14,7 +14,8 @@
 
 /* The days to check: a day changed on this device and elsewhere before it could be sent (the conflicts of js/model/store.js). Each day
 ** shows both versions side by side, the fields that differ marked; the user keeps one, for a day, a group or all of them. There can be
-** hundreds: the days are grouped (by cycle, else by month), only the open group draws its days, a page at a time. Text goes in with
+** hundreds: the days are grouped (by cycle, else by month), only the open group draws its days, a page at a time. The cycles to check
+** (a title, a comment, a first day or a type changed here and elsewhere) come first, the same way, one card each. Text goes in with
 ** textContent only. */
 import { moncycle_store } from "../../js/model/store.js";
 import { t, t_list, t_map, clock } from "../../js/core/i18n.js";
@@ -24,6 +25,7 @@ import { restart } from "../../js/core/router.js";
 import * as dates from "../../js/model/dates.js";
 import { date_compact, date_long, format_temperature, temperature_unit } from "../../js/model/format.js";
 import { differing_fields, is_blank } from "../../js/model/day.js";
+import { CYCLE_CONTENT, stored_cycle_text } from "../../js/model/cycles.js";
 import { fc_score_from_api } from "../../js/model/fc_notation.js";
 
 const PAGE = 10;   // the days a group draws at a time
@@ -136,12 +138,66 @@ export function group_conflicts(list) {
 	return [...groups.values()];
 }
 
-// A choice for many days, behind one confirmation that says how many. Returns how many days it settled (0: refused, or nothing to do).
-export function bulk_choose(choice, chosen, ask = (question) => window.confirm(question)) {
-	if (!chosen.length) return 0;
-	const question = choice === "mine" ? t("conflicts.confirm_mine", {count: chosen.length}) : t("conflicts.confirm_server", {count: chosen.length});
+// A choice for many days (and, for the whole list, the cycles to check), behind one confirmation that says how many. Returns how many it
+// settled (0: refused, or nothing to do).
+export function bulk_choose(choice, chosen, ask = (question) => window.confirm(question), cycles = []) {
+	const count = chosen.length + cycles.length;
+	if (!count) return 0;
+	const question = choice === "mine" ? t("conflicts.confirm_mine", {count: count}) : t("conflicts.confirm_server", {count: count});
 	if (!ask(question)) return 0;
-	return choice === "mine" ? moncycle_store.keep_mine(chosen) : moncycle_store.keep_server(chosen);
+	const days = choice === "mine" ? moncycle_store.keep_mine(chosen) : moncycle_store.keep_server(chosen);
+	return days + (cycles.length ? (choice === "mine" ? moncycle_store.keep_mine_cycles(cycles) : moncycle_store.keep_server_cycles(cycles)) : 0);
+}
+
+// --- the cycles to check ------------------------------------------------------------------------------------------------------------------
+// The rows of a cycle card: a label of the catalog (conflicts.cycle_field.*) and the field of the API it shows.
+const CYCLE_ROWS = [["start", "startDate"], ["title", "title"], ["comment", "comment"], ["method", "temperatureTracking"], ["notation", "method"]];
+
+export function cycle_row_value(key, cycle) {
+	if (cycle === null) return null;
+	switch (key) {
+		case "startDate": return date_long(dates.parse(cycle.startDate));
+		case "title": case "comment": return stored_cycle_text(cycle[key]);
+		case "temperatureTracking": return cycle.temperatureTracking ? t("settings.family_symptothermal") : t("settings.family_symptomatic");
+		case "method": return cycle.method === "fertilityCare" ? t("settings.notation_fc") : t("settings.notation_symptomatic");
+	}
+	return null;
+}
+// The fields of two cycles that differ (null: deleted), the texts in their stored form.
+export function differing_cycle_fields(mine, theirs) {
+	if (mine === null || theirs === null) return CYCLE_CONTENT.slice();
+	return CYCLE_CONTENT.filter((key) => (key === "title" || key === "comment" ? stored_cycle_text(mine[key]) !== stored_cycle_text(theirs[key]) : mine[key] !== theirs[key]));
+}
+
+function cycle_card(conflict) {
+	const differ = differing_cycle_fields(conflict.local, conflict.server);
+	const labels = t_map("conflicts.cycle_field");
+	const body = el("tbody");
+	CYCLE_ROWS.forEach(([name, key]) => {
+		const differs = differ.includes(key);
+		body.append(el("tr", {class: differs ? "cf_row cf_row_diff" : "cf_row"},
+			el("th", {scope: "row", class: "cf_field", text: labels[name]}),
+			value_cell(name, cycle_row_value(key, conflict.local), differs), value_cell(name, cycle_row_value(key, conflict.server), differs)));
+	});
+	const mine_heading = el("th", {scope: "col"}, el("span", {class: "cf_side", text: t("conflicts.local")}), el("span", {class: "cf_written", text: written(conflict.local && conflict.local.lastWriteClientUtc)}));
+	if (conflict.local === null) mine_heading.append(el("span", {class: "cf_cleared", text: t("conflicts.cycle_deleted")}));
+	const table = el("table", {class: "cf_table"},
+		el("thead", {}, el("tr", {}, el("td"), mine_heading,
+			el("th", {scope: "col"}, el("span", {class: "cf_side", text: t("conflicts.server")}), el("span", {class: "cf_written", text: written(conflict.server.lastWriteClientUtc || conflict.server.lastWriteDb)})))),
+		body);
+	const form = el("form", {class: "cf_cycle_choice"},
+		el("input", {type: "hidden", name: "cycle", value: String(conflict.id)}),
+		el("button", {type: "submit", name: "choice", value: "mine", class: "primary", text: t("conflicts.keep_mine")}),
+		el("button", {type: "submit", name: "choice", value: "server", text: t("conflicts.keep_server")}));
+	return el("article", {class: "card cf_day cf_cycle", id: "cf-cycle-" + conflict.id},
+		el("h3", {class: "cf_date", text: t("conflicts.group_cycle", {date: date_long(dates.parse(conflict.server.startDate))})}), table, form);
+}
+
+function draw_cycles() {
+	const list = moncycle_store.cycle_conflict_list();
+	by_id("cf_cycles").hidden = list.length === 0;
+	by_id("cf_cycle_list").replaceChildren(...list.map(cycle_card));
+	return list.length;
 }
 
 let view = {open: null, shown: PAGE};   // the open group and how many of its days are drawn
@@ -150,9 +206,10 @@ let stop_listening = [];
 function draw(root) {
 	const list = moncycle_store.conflict_list();
 	const groups = group_conflicts(list);
-	by_id("cf_left").textContent = list.length ? t("conflicts.left", {count: list.length}) : "";
-	by_id("cf_all").hidden = list.length === 0;
-	by_id("cf_none").hidden = list.length !== 0;
+	const cycles = draw_cycles();
+	by_id("cf_left").textContent = [list.length ? t("conflicts.left", {count: list.length}) : "", cycles ? t("conflicts.cycles_left", {count: cycles}) : ""].filter((text) => text).join(" · ");
+	by_id("cf_all").hidden = list.length + cycles === 0;
+	by_id("cf_none").hidden = list.length + cycles !== 0;
 	// ("": the user closed every group)
 	if (view.open && !groups.some((group) => group.key === view.open)) view = {open: null, shown: PAGE};
 	if (view.open === null && groups.length) view.open = groups[0].key;
@@ -220,13 +277,20 @@ export const screen = {
 			view.shown += PAGE;
 			draw(root);
 		}, {signal: ctx.signal});
-		// every choice is a form: a day's (its date), a group's or the whole list's (its scope)
+		// every choice is a form: a day's (its date), a cycle's (its id), a group's or the whole list's (its scope)
 		root.addEventListener("submit", (event) => {
 			const form = event.target;
-			if (!form.matches("form.cf_choice, form.cf_bulk")) return;
+			if (!form.matches("form.cf_choice, form.cf_bulk, form.cf_cycle_choice")) return;
 			event.preventDefault();
 			const choice = event.submitter ? event.submitter.value : "";
 			if (choice !== "mine" && choice !== "server") return;
+			const cycle = field(form, "cycle");
+			if (cycle !== undefined) {
+				const id = /^[1-9][0-9]*$/.test(cycle) ? parseInt(cycle) : cycle;
+				if (choice === "mine") moncycle_store.keep_mine_cycles([id]);
+				else moncycle_store.keep_server_cycles([id]);
+				return;
+			}
 			const date = field(form, "date");
 			if (date !== undefined) {
 				if (choice === "mine") moncycle_store.keep_mine([date]);
@@ -236,7 +300,7 @@ export const screen = {
 			const scope = field(form, "scope");
 			const list = moncycle_store.conflict_list();
 			const chosen = (scope === "all" ? list : (group_conflicts(list).find((group) => group.key === scope) || {conflicts: []}).conflicts).map((conflict) => conflict.date);
-			bulk_choose(choice, chosen);
+			bulk_choose(choice, chosen, undefined, scope === "all" ? moncycle_store.cycle_conflict_list().map((conflict) => conflict.id) : []);
 		}, {signal: ctx.signal});
 	},
 

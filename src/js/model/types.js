@@ -22,7 +22,7 @@
  */
 
 /**
- * @typedef {Object} Account  GET /account, plus allCyclesFirstDay and allObservationPausedDates of GET /timeline_sync and newsUrl of GET /server_info
+ * @typedef {Object} Account  GET /account, plus allCyclesFirstDay (the startDate of the cycles of the copy) and allObservationPausedDates of GET /timeline_sync and newsUrl of GET /server_info
  * @property {number} userId
  * @property {string} nickname
  * @property {"cervicalMucus"|"fertilityCare"} method
@@ -90,9 +90,27 @@
  */
 
 /**
- * @typedef {Object} Cycle  a cycle as the timeline draws it
- * @property {string} start  first day, YYYY-MM-DD
- * @property {number} days
+ * @typedef {Object} Cycle  a cycle, as GET /cycle, the answers of its writes and `cycles` of GET /timeline_sync give it; it runs from startDate to
+ * the day before the next cycle's. A cycle made on this device and not yet created by the server has a local id ("local-..."), revision 0.
+ * @property {number|string} id  the server's (stays when the cycle moves), or a local one
+ * @property {string} startDate  first day, YYYY-MM-DD
+ * @property {string|null} title  the stored form, null when empty: then the timeline writes its own heading
+ * @property {string|null} comment  the stored form, null when empty
+ * @property {"cervicalMucus"|"fertilityCare"} method  the cycle's notation: its days are shown in it
+ * @property {boolean} temperatureTracking  does the cycle record temperature (its curve)
+ * @property {boolean} finished  read-only: a later cycle exists or one of its days is paused; its type is then frozen
+ * @property {number} revision  read-only, sent back as If-Match
+ * @property {string|null} lastWriteClientUtc
+ * @property {string|null} lastWriteDb
+ */
+
+/**
+ * @typedef {Object} CycleChange  a write of a cycle waiting in the queue (data_pending_cycles), one per cycle, in the order made
+ * @property {number|string} id
+ * @property {"create"|"update"|"delete"} op  POST /cycle (with the cycle's values), POST /cycle/{id} (`fields`), DELETE /cycle/{id}
+ * @property {number} [base]  the revision the change was based on, sent as If-Match (none for a create)
+ * @property {Object} [fields]  of an update: the fields changed (startDate, title, comment, method, temperatureTracking)
+ * @property {string|null} lastWriteClientUtc
  */
 
 export {};

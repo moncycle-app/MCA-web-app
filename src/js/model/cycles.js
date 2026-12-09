@@ -15,6 +15,7 @@
 /* Cycles: where a date stands among the first days of the cycles, how long a cycle is, which days follow a peak. The account lists the
 ** first days ("starts", newest first) and the dates the observation was paused. Dates are "YYYY-MM-DD". */
 import * as dates from "./dates.js";
+import { clean_text } from "./text.js";
 
 // the number of days from a cycle's first day to a date, plus one
 export function day_number(cycle, date) {
@@ -82,10 +83,71 @@ export function constante_from_api(d) {
 		day_background_color : account_setting(d, "dayBackgroundColor"),
 	};
 }
-// what the cycles drawn were made from (the layout, the date and temperature formats written in them, the thermal average line of the charts):
-// when the account says otherwise, they are drawn again
-export function structure_of(account) {
-	return JSON.stringify([account.allCyclesFirstDay, account.allObservationPausedDates, account_setting(account, "timelineAscending"), account_setting(account, "dateOrder"), account_setting(account, "temperatureUnit"), account_setting(account, "thermalAverage"), account.method, account.temperatureTracking]);
+// what the cycles drawn were made from (the layout, the date and temperature formats written in them, the thermal average line of the charts,
+// each cycle's title, comment and type): when the account or the cycles say otherwise, they are drawn again
+export function structure_of(account, cycles) {
+	const own = (cycles || []).map((cycle) => [cycle.startDate, cycle.title, cycle.comment, cycle.method, cycle.temperatureTracking]);
+	return JSON.stringify([account.allCyclesFirstDay, account.allObservationPausedDates, account_setting(account, "timelineAscending"), account_setting(account, "dateOrder"), account_setting(account, "temperatureUnit"), account_setting(account, "thermalAverage"), account.method, account.temperatureTracking, own]);
+}
+
+/* A cycle is an object of its own (`Cycle` of the API: id, startDate, title, comment, method, temperatureTracking, finished, revision). It runs
+** from its startDate to the day before the next cycle's. Each cycle keeps its own type (introduction, section 7): its days are shown in it,
+** whatever the account's is now; the account's type is the one of a new cycle, and of the days before the first cycle. */
+
+// The first days of a list of cycles, newest first, each once.
+export function starts_of(cycles) {
+	return [...new Set((cycles || []).map((cycle) => cycle.startDate))].sort().reverse();
+}
+// The cycle a date is in: the closest one that starts at or before it; null before the first.
+export function cycle_at(cycles, date) {
+	let found = null;
+	(cycles || []).forEach((cycle) => {
+		if (cycle.startDate <= date && (found === null || cycle.startDate > found.startDate)) found = cycle;
+	});
+	return found;
+}
+// The type a date is shown in: its cycle's, else the account's. {method: "cervicalMucus" | "fertilityCare", temperatureTracking}
+export function type_at(cycles, account, date) {
+	const source = cycle_at(cycles, date) || account || {};
+	return {method: source.method === "fertilityCare" ? "fertilityCare" : "cervicalMucus", temperatureTracking: !!source.temperatureTracking};
+}
+// The type as the timeline's markup names it (the classes pas_mucus, pas_fc_temp...): "mucus", "mucus_temp", "fc", "fc_temp".
+export function type_name(type) {
+	return {1: "mucus_temp", 2: "mucus", 3: "fc", 4: "fc_temp"}[nfp_method_from_api(type.method, type.temperatureTracking)];
+}
+// Is a cycle finished (its type frozen)? The twin of the server's `finished`, for the copy of this device: a later cycle exists, or one of its
+// days is paused (`pauses`: the dates flagged observationPaused).
+export function cycle_finished(cycles, pauses, cycle) {
+	// (with no later cycle, a pause after its first day is one of its days)
+	return (cycles || []).some((other) => other.startDate > cycle.startDate) || (pauses || []).some((date) => date >= cycle.startDate);
+}
+// The heading of a cycle: the user's title when there is one, else null (the timeline writes its own, "Cycle du 3 mars au 29 mars de 27j").
+export function cycle_heading(cycle) {
+	return cycle && typeof cycle.title === "string" && cycle.title !== "" ? cycle.title : null;
+}
+// A text of a cycle as the server stores it: cleaned ("Texts you send"), null when empty.
+export function stored_cycle_text(text) {
+	const clean = clean_text(text ?? "");
+	return clean === "" ? null : clean;
+}
+// What a cycle holds, as opposed to its identity, its version and when it was written: the fields a user changes.
+export const CYCLE_CONTENT = ["startDate", "title", "comment", "method", "temperatureTracking"];
+// Do two cycles hold the same thing once stored? `id`, `revision`, `lastWriteDb`, `lastWriteClientUtc` and `finished` are set aside, the texts
+// compared in their stored form (the one case a conflict of a cycle needs no one to choose).
+export function same_cycle(a, b) {
+	if (!a || !b) return false;
+	return CYCLE_CONTENT.every((key) => key === "title" || key === "comment" ? stored_cycle_text(a[key]) === stored_cycle_text(b[key]) : a[key] === b[key]);
+}
+// The fields of `mine` that differ from `theirs`, as a POST /cycle/{id} body would carry them ("" empties a text).
+export function cycle_patch(mine, theirs) {
+	const patch = {};
+	CYCLE_CONTENT.forEach((key) => {
+		if (key === "title" || key === "comment") {
+			if (stored_cycle_text(mine[key]) !== stored_cycle_text(theirs[key])) patch[key] = mine[key] ?? "";
+		}
+		else if (mine[key] !== theirs[key]) patch[key] = mine[key];
+	});
+	return patch;
 }
 
 // The lengths of the complete cycles, latest first: [{start, days}]. The latest cycle (still open) has none, and neither has a cycle that

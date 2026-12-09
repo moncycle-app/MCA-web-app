@@ -21,7 +21,8 @@ import { clean_label } from "../../js/model/text.js";
 import { fc_boxes_from_note, fc_boxes_unticked_by, fc_note_from_boxes, fc_note_problems, fc_note_regex } from "../../js/model/fc_notation.js";
 import { type_from_int, unsent_description } from "../../js/model/descriptions.js";
 import { day_timeline2recap } from "./recap_view.js";
-import { day_timeline2timeline, hide_method_parts, trois_jours } from "./cycle_view.js";
+import { day_timeline2timeline, hide_method_parts, is_fc_at, show_form_parts, draw_peak_marks } from "./cycle_view.js";
+import { show_cycle_has_content } from "./cycle_editor.js";
 import { graph_preparation_data } from "./chart_view.js";
 import { rebuild, show_conflicts, track_day, view_day } from "./timeline.js";
 import { state } from "./state.js";
@@ -74,7 +75,7 @@ export function refresh_day(date) {
 	by_id(`ro-${date}`)?.replaceWith(day_timeline2recap(data));
 	track_day(date, data);
 	hide_method_parts();
-	trois_jours();
+	draw_peak_marks();
 	graph_preparation_data({[date]: data});
 }
 
@@ -186,13 +187,16 @@ export function open_menu(e, date = null) {
 	display(by_id("jour_form_unsent"), !!moncycle_store.pending[date]);
 	show_conflicts();
 	by_id("form_date").value = j.date_obs;
-	by_id("form_fc_saved").value = state.constante.nfp_method==3 || state.constante.nfp_method==4 ? j.fc_score ?? "" : "";
-	if (j.fc_score && (state.constante.nfp_method==3 || state.constante.nfp_method==4)) {
+	// the form of the type of the day's cycle (a FertilityCare cycle has the FertilityCare form, whatever the account's notation is now)
+	show_form_parts(date);
+	const fc = is_fc_at(date);
+	by_id("form_fc_saved").value = fc ? j.fc_score ?? "" : "";
+	if (j.fc_score && fc) {
 		by_id("form_fc").value = j.fc_score;
 		fc_note2form();
 		fc_test_note();
 	}
-	if (j.fc_arrow && (state.constante.nfp_method==3 || state.constante.nfp_method==4)) check("fc_f" + state.arrow_id[j.fc_arrow]);
+	if (j.fc_arrow && fc) check("fc_f" + state.arrow_id[j.fc_arrow]);
 	if (stamp.includes("BB") && stamp.length>2) {
 		check("go_" + state.stamp_class["BB"]);
 		stamp = stamp.replace("BB", "");
@@ -266,7 +270,19 @@ function day_form_fields(form) {
 
 // The form is the full state of the day: it goes into the local copy at once and the page draws it
 // (store_changed), then the store sends it; day_sent / day_failed / show_sync_status say how it went.
+// A day that starts a cycle with a title or a comment stays a first day: the server would refuse the write (409 cycle_has_content), the
+// user deletes the cycle first. Returns whether the form can be saved (the box is ticked again when it cannot).
+function keeps_its_cycle(date, clearing) {
+	const cycle = moncycle_store.cycle_starting(date);
+	if (!cycle || !(cycle.title || cycle.comment)) return true;
+	if (!clearing && by_id("ev_cycle_1st_day").checked) return true;
+	check("ev_cycle_1st_day");
+	show_cycle_has_content(cycle);
+	return false;
+}
+
 export function submit_menu(event) {
+	if (state.menu_opened_date !== null && !keeps_its_cycle(state.menu_opened_date, false)) return;
 	display(by_id("jour_form_saving"), true);
 	display(by_id("jour_form_saved"), false);
 	display(by_id("jour_form_unsent"), false);
@@ -330,6 +346,7 @@ function show_temperature_unit() {
 export function suppr_day_timeline() {
 	let date = dates.parse(by_id("form_date").value);
 	date.setHours(9);
+	if (!keeps_its_cycle(dates.str(date), true)) return;
 	if (confirm(t("timeline.confirm_delete_day", {date: date_long(date)}))) {
 		moncycle_store.queue_delete(dates.str(date), dates.now_in_utc());
 		close_menu();

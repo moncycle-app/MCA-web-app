@@ -39,7 +39,7 @@ export function reset_state() {
 	graph_data : {},
 	graph_days : {},   // the days of each cycle by ISO date ({temperature in Celsius, is_peak}): what the thermal average is computed from
 	graphs : {},
-	cycle_curseur : 0,
+	cycle_cursor : 0,
 	date_loaded: null,
 	constante : {},
 	description : [],
@@ -56,7 +56,7 @@ export function reset_state() {
 	// a save less than this long ago reads "maintenant"
 	last_write_recent_ms : 2 * 60 * 1000,
 	last_write_timer : null,
-	form_nouveau_cycle_active: false,
+	new_cycle_form_active: false,
 	cycle_title_opened : null,
 	// container holding the chips for each description type: 2=sensation, 1=observation, 0=autre (legacy)
 	desc_container_id : {2 : "#menu_sensation_container", 1 : "#menu_observation_container", 0 : "#menu_autre_container"},

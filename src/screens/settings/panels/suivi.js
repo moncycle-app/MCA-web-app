@@ -48,6 +48,9 @@ export function settings_save(payload, line, {on_refused} = {}) {
 			Object.assign(settings_state.account, ret.data || {});
 			// the copy of the timeline holds the account too: it takes the answer as it is (settings included)
 			moncycle_store.account_saved(ret.data);
+			// a new method or notation is the type of the current cycle too (it follows the account): that cycle is read again
+			const current_cycle = ret.meta && ret.meta.currentCycleUpdated;
+			if (Number.isInteger(current_cycle)) moncycle_store.reload_cycle(current_cycle).catch(console.error);
 			settings_fill_settings(settings_state.account);
 			if (ret.data && ret.data.nickname && by_id("name")) by_id("name").textContent = ret.data.nickname;
 			settings_show_method_entries();

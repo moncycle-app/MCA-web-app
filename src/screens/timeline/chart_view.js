@@ -115,7 +115,7 @@ export function graph_update(id) {
 		display(box, false);
 		return;
 	}
-	if (!is_hidden(by_id("contenu-c-" + id))) display(box, true);
+	if (!is_hidden(by_id("days-c-" + id))) display(box, true);
 	chart.data.datasets[0].data = state.graph_data[id];
 	chart.days = state.graph_days[id] || {};
 	const labels = peak_labels(id), x_labels = Object.keys(state.graph_data[id]);

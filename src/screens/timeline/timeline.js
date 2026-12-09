@@ -24,7 +24,8 @@ import { description_from_api } from "../../js/model/descriptions.js";
 import { bind_desc_add_forms, bulk_show_hide, bulk_submit_menu, close_menu, fc_note2form, go_blank_or_empty, open_menu, refresh_day, submit_menu, suppr_day_timeline } from "./day_form.js";
 import { cycle2graph, graph_preparation_data, graph_update } from "./chart_view.js";
 import { cycle2recap, day_timeline2recap } from "./recap_view.js";
-import { close_cycle_options, cycle2timeline, day_timeline2timeline, form_nouveau_cycle, hide_method_parts, trois_jours } from "./cycle_view.js";
+import { close_cycle_options, cycle2timeline, day_timeline2timeline, new_cycle_form, has_temperature_at, hide_method_parts, draw_peak_marks } from "./cycle_view.js";
+import { cycle_failed, open_cycle_editor, setup_cycle_editor, show_cycle_has_content } from "./cycle_editor.js";
 import { state, reset_state } from "./state.js";
 
 // the sentence of a refused or failed export (the API's own words are English)
@@ -57,9 +58,15 @@ function start_timeline(ctx) {
 		moncycle_store.on("sent", day_sent),
 		moncycle_store.on("failed", day_failed),
 		moncycle_store.on("conflicts", show_conflicts),
+		moncycle_store.on("cycle_failed", cycle_failed),
 	];
 	const signal = ctx.signal;
 	delegate(document, "click", ".cycle_options a", download_export, {signal});
+	delegate(document, "click", ".cycle_edit_button", function (event, button) {
+		const cycle = moncycle_store.cycle_starting(button.dataset.start);
+		if (cycle) open_cycle_editor(cycle.id);
+	}, {signal});
+	setup_cycle_editor(signal);
 	// the options of a cycle close on a tap anywhere but on its title and options, and on Escape
 	document.addEventListener("click", function (event) {
 		if (state.cycle_title_opened !== null && !event.target.closest(".cycle_head")) close_cycle_options();
@@ -67,7 +74,7 @@ function start_timeline(ctx) {
 	document.addEventListener("keydown", function (event) {
 		if (event.key === "Escape" && state.cycle_title_opened !== null) close_cycle_options();
 	}, {signal});
-	by_id("charger_cycle").addEventListener("click", charger_cycle);
+	by_id("load_cycle").addEventListener("click", load_cycle);
 	by_id("jour_form_close").addEventListener("click", close_menu);
 	by_id("jour_form_submit").addEventListener("click", submit_menu);
 	by_id("jour_form_next").addEventListener("click", open_menu);
@@ -102,7 +109,7 @@ function start_timeline(ctx) {
 	});
 	window.addEventListener("scroll", function () {
 		if (state.timeline_asc && window.scrollY + window.innerHeight + 50 >= page_height()) {
-			charger_cycle();
+			load_cycle();
 		}
 	}, {signal});
 	window.addEventListener("focus", function () {
@@ -117,12 +124,13 @@ function start_timeline(ctx) {
 	show_conflicts();
 }
 
-// The days to check: a link to their screen while there is one, and the day form says when the open day is one of them (its changes
+// The days and cycles to check: a link to their screen while there is one, and the day form says when the open day is one of them (its changes
 // wait for the user's choice there, they are not sent).
 export function show_conflicts() {
 	const count = moncycle_store.conflict_count();
+	const days = Object.keys(moncycle_store.conflicts).length, cycles = count - days;
 	const signal = by_id("conflicts_signal");
-	by_id("conflicts_text").textContent = count ? t("timeline.conflicts_text", {count: count}) : "";
+	by_id("conflicts_text").textContent = [days ? t("timeline.conflicts_text", {count: days}) : "", cycles ? t("timeline.conflicts_cycles_text", {count: cycles}) : ""].filter((text) => text).join(" ");
 	show(signal, count > 0);
 	const open_conflict = state.menu_opened_date !== null && !!moncycle_store.conflicts[state.menu_opened_date];
 	display(by_id("jour_form_conflict"), open_conflict);
@@ -154,10 +162,10 @@ export const screen = {
 // The copy holds the account: draw the page header and the cycles from it.
 export function show_account() {
 	show_header();
-	state.structure = structure_of(moncycle_store.account);
+	state.structure = structure_of(moncycle_store.account, moncycle_store.cycles);
 	state.cycle_columns = cycle_line_length(state.constante.all_cycles_1st_day, state.constante.all_observation_paused_dates);
 	document.documentElement.style.setProperty("--cycle-cols", state.cycle_columns);
-	if (state.cycle_curseur == 0) remplir_page_de_cycle();
+	if (state.cycle_cursor == 0) remplir_page_de_cycle();
 }
 
 export function show_header() {
@@ -170,7 +178,7 @@ export function show_header() {
 	by_id("name").textContent = state.constante.nickname;
 	charger_actu();
 	document.querySelectorAll(".main_button").forEach(function (button) { button.style.display = "inline-block"; });
-	display(by_id("charger_cycle"), !state.timeline_asc);
+	display(by_id("load_cycle"), !state.timeline_asc);
 }
 
 // Draws every cycle again from the copy (the cycles changed, or the way they are laid out).
@@ -183,12 +191,12 @@ export function rebuild() {
 	state.peaks = [];
 	state.counter_starts = {};
 	state.day_timeline = {};
-	state.cycle_curseur = 0;
-	state.form_nouveau_cycle_active = false;
+	state.cycle_cursor = 0;
+	state.new_cycle_form_active = false;
 	state.cycle_title_opened = null;
 	by_id("timeline").replaceChildren();
 	by_id("recap").replaceChildren();
-	by_id("charger_cycle").disabled = false;
+	by_id("load_cycle").disabled = false;
 	show_account();
 }
 
@@ -201,8 +209,8 @@ export function store_changed(change) {
 		show_account();
 		return;
 	}
-	if (change.account || change.source == "sync") {
-		state.page_needs_reload = structure_of(moncycle_store.account) !== state.structure;
+	if (change.account || change.cycles || change.source == "sync") {
+		state.page_needs_reload = structure_of(moncycle_store.account, moncycle_store.cycles) !== state.structure;
 		if (state.page_needs_reload && state.menu_opened_date === null) {
 			rebuild();
 			return;
@@ -224,6 +232,8 @@ export function day_sent(detail) {
 }
 
 export function day_failed(detail) {
+	// the write would have deleted a cycle that has a title or a comment: the user deletes the cycle first
+	if (detail.code === "cycle_has_content" && detail.cycle) show_cycle_has_content(detail.cycle);
 	if (detail.date != state.menu_opened_date && Object.keys(moncycle_store.pending).length > 0) return;
 	display(by_id("jour_form_saving"), false);
 	display(by_id("jour_form_unsent"), false);
@@ -275,20 +285,20 @@ export function mini_maxi_switch() {
 		state.mini_maxi="maxi";
 		device.storage.setItem("mini_maxi", "maxi");
 	}
-	if (state.cycle_curseur == 0) remplir_page_de_cycle();
+	if (state.cycle_cursor == 0) remplir_page_de_cycle();
 	if (state.timeline_asc && page_height()<=document.documentElement.clientHeight) remplir_page_de_cycle();
 }
 
 export function remplir_page_de_cycle() {
 	if (!state.constante || !state.constante.all_cycles_1st_day) return;
 	if (state.timeline_asc) {
-		while (document.documentElement.clientHeight == page_height() && state.cycle_curseur < state.constante.all_cycles_1st_day.length) {
-			charger_cycle();
+		while (document.documentElement.clientHeight == page_height() && state.cycle_cursor < state.constante.all_cycles_1st_day.length) {
+			load_cycle();
 		}
-		charger_cycle();
-		if (document.documentElement.clientHeight == page_height()) form_nouveau_cycle();
+		load_cycle();
+		if (document.documentElement.clientHeight == page_height()) new_cycle_form();
 	}
-	else charger_cycle();
+	else load_cycle();
 }
 
 export function charger_actu() {
@@ -314,47 +324,48 @@ export function show_actu(item) {
 	display(by_id("actu"), true);
 }
 
-export function charger_cycle() {
-	if (state.cycle_curseur >= state.constante.all_cycles_1st_day.length) {
-		form_nouveau_cycle();
+export function load_cycle() {
+	if (state.cycle_cursor >= state.constante.all_cycles_1st_day.length) {
+		new_cycle_form();
 		return;
 	}
-	let c = state.cycle_curseur;
-	state.cycle_curseur += 1;
+	let c = state.cycle_cursor;
+	state.cycle_cursor += 1;
 	const span = cycle_span(state.constante.all_cycles_1st_day, state.constante.all_observation_paused_dates, c);
-	let date_cycle_str = span.start;
-	let date_fin = span.end_date;
+	let cycle_start = span.start;
+	let end_date = span.end_date;
 	let date_cycle = span.start_date;
-	let form_nouv_cycle = span.new_cycle_form;
-	if (form_nouv_cycle && state.timeline_asc) form_nouveau_cycle(false);
-	let nb_jours = span.days;
+	let paused_form = span.new_cycle_form;
+	if (paused_form && state.timeline_asc) new_cycle_form(false);
+	let day_count = span.days;
 	if (state.timeline_asc) {
-		by_id("timeline").append(cycle2timeline(date_cycle_str, nb_jours, date_fin));
-		by_id("recap").append(cycle2recap(date_cycle_str, nb_jours, date_fin));
+		by_id("timeline").append(cycle2timeline(cycle_start, day_count, end_date));
+		by_id("recap").append(cycle2recap(cycle_start, day_count, end_date));
 	}
 	else {
-		by_id("timeline").prepend(cycle2timeline(date_cycle_str, nb_jours, date_fin));
-		by_id("recap").prepend(cycle2recap(date_cycle_str, nb_jours, date_fin));
+		by_id("timeline").prepend(cycle2timeline(cycle_start, day_count, end_date));
+		by_id("recap").prepend(cycle2recap(cycle_start, day_count, end_date));
 	}
 	let dates_data_holder = {};
-	for (let pas = 0; pas < nb_jours; pas++) {
+	for (let pas = 0; pas < day_count; pas++) {
 		let date_obs = new Date(date_cycle);
 		date_obs.setDate(date_obs.getDate()+pas);
 		let date_obs_str = dates.str(date_obs);
-		let data = view_day(date_obs_str, date_cycle_str, pas+1);
+		let data = view_day(date_obs_str, cycle_start, pas+1);
 		dates_data_holder[date_obs_str] = data;
 		state.day_timeline[date_obs_str] = data;
-		const timeline_days = document.querySelector(`#c-${date_cycle_str} .contenu`);
+		const timeline_days = document.querySelector(`#c-${cycle_start} .cycle_days`);
 		if (state.timeline_asc) timeline_days.prepend(day_timeline2timeline(data));
 		else timeline_days.append(day_timeline2timeline(data));
-		document.querySelector(`#rc-${date_cycle_str} .contenu`).append(day_timeline2recap(data));
+		document.querySelector(`#rc-${cycle_start} .cycle_days`).append(day_timeline2recap(data));
 		track_day(date_obs_str, data);
 	}
 	hide_method_parts();
-	trois_jours();
+	draw_peak_marks();
 	graph_preparation_data(dates_data_holder);
-	if (state.constante.nfp_method == 1 || state.constante.nfp_method == 4) cycle2graph(date_cycle_str);
-	if (form_nouv_cycle && !state.timeline_asc) form_nouveau_cycle(false);
+	// the curve of a cycle that records temperature (its own type)
+	if (has_temperature_at(cycle_start)) cycle2graph(cycle_start);
+	if (paused_form && !state.timeline_asc) new_cycle_form(false);
 }
 
 // A day of the local copy, in the flat shape the drawing functions read. A date that holds nothing is

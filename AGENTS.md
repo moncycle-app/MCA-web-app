@@ -33,9 +33,9 @@ jQuery has been removed from the project (no dependency, no `<script>`, no `src/
   comes from a form's `submit`.
 - **`store.js` is the local copy** (localStorage, in the API's own JSON): `data_day_YYYY-MM-DD`, `data_account` (the account of
   `GET /api/v3/account` plus the lists of cycles and pauses of the sync plus `newsUrl` of `server_info`), `data_account_etag`,
-  `data_descriptions`, `data_pending` (the queue of unsent days), `data_pending_descriptions` (descriptions made here that the server
-  has not created), `data_conflicts` (the days to check, below), `data_revisions` (the revision of a cleared day, which the copy does not
-  keep), `data_last_sync`, `data_version`. It runs the sync (`GET /api/v3/server_info` once for the version, `GET /api/v3/account`
+  `data_descriptions`, `data_cycles` (the cycles, below), `data_pending` (the queue of unsent days), `data_pending_descriptions` (descriptions made here that the server
+  has not created), `data_pending_cycles` (unsent changes of cycles), `data_conflicts` (the days to check, below), `data_cycle_conflicts` (the cycles to check),
+  `data_revisions` (the revision of a cleared day, which the copy does not keep), `data_last_sync`, `data_version`. It runs the sync (`GET /api/v3/server_info` once for the version, `GET /api/v3/account`
   with its ETag, then `GET /api/v3/timeline_sync?since=`, one answer, not paged), the queue and its retries, and the end of the session
   (a 401 `unauthorized` empties all of localStorage through `moncycle_store.clear_storage()`, the one place that empties it; the
   sign-in, sign-up and settings pages call it too).
@@ -53,16 +53,31 @@ jQuery has been removed from the project (no dependency, no `<script>`, no `src/
     `base` = the server's revision (another 412 updates the conflict: no automatic retry), `keep_server(dates)` drops it and takes the
     server's day. The timeline links to `screens/conflicts/` ("N days to check"), which groups the days (cycle, else month), draws only
     the open group a page at a time, and asks one confirmation for a choice on many days.
+  - **Cycles are objects of their own** (`Cycle` of the API: id, `startDate`, `title`, `comment`, a type `method` / `temperatureTracking`,
+    `finished`, `revision`). `cycles` of `timeline_sync` comes whole and replaces the copy's (`merge_cycles`), but for what this device changed
+    and has not sent, or has to check; the account's `allCyclesFirstDay` is their `startDate`. The local twin of the server (`recompute_cycles`,
+    `place_days`) places the days in these cycles; a day written with `cycleFirstDay` makes or unmakes its cycle in the copy (`days_to_cycles`:
+    a local id until the sync gives the server's). A change of a cycle (`queue_cycle_create`, `queue_cycle_update`, `queue_cycle_delete`) is
+    queued like a day, one per cycle, sent before the days with `If-Match` = its base (a create has none; its answer's id replaces the local
+    one), and marks its first day(s) in the days of the copy and of the queue (`cycles_to_days`), so that a day sent later carries
+    `cycleFirstDay` as the cycles are. A 412 is a cycle to check (`same_cycle`: texts in their stored form, `revision`, the clocks and `finished`
+    set aside; `keep_mine_cycles` sends what differs over the server's revision, `keep_server_cycles`); `cycle_exists`, `cycle_finished`,
+    `not_found` and `stale_write` drop the change, read the cycles again and emit `cycle_failed`, which the timeline explains
+    (`screens/timeline/cycle_editor.js`). A day write refused `409 cycle_has_content` (the day starts a cycle with a title or a comment) is
+    dropped and the user is told to delete the cycle first; the day form does not even send it when the copy knows the texts.
+    **Each cycle is shown in its own type** (`moncycle_store.type_at(date)`: its cycle's, else the account's): the parts `pas_*` of the
+    markup are hidden cycle by cycle (`hide_method_parts`), the day form shows the parts of the day's cycle (`show_form_parts`). After
+    `POST /account`, `meta.currentCycleUpdated` is read again (`reload_cycle`).
   - An entry queued before revisions (schema 9: no `base`) is sent without `If-Match`; a day it writes refused as late (409
     `stale_write`) is dropped from the queue and downloaded again, like any refusal (a 400 on `freeOther` too). With `If-Match` there is no 409.
   - Labels: `freeOther` only ever carries names of existing labels of type `undefined` (`to_day_fields`, the copy's days); a new label is
     a `sensation` or an `observation` (`queue_description` refuses anything else), and a rename of an `undefined` label sends no type.
   - A description made in the day form is shown at once from `moncycle_store.all_descriptions()` (the server's list plus the unsent
     ones, which have no id); a chip stands for a description by its **name**, which is what a day carries it by.
-  - It holds no text and draws nothing: `screens/timeline/timeline.js` (the timeline) listens to its events (`changed`, `status`, `sent`, `failed`, `conflicts`).
+  - It holds no text and draws nothing: `screens/timeline/timeline.js` (the timeline) listens to its events (`changed`, `status`, `sent`, `failed`, `conflicts`, `cycle_failed`).
     `settings.js` only loads it, so that a 401 ends the session there too, and asks for a sync after a change.
   - Bump `moncycle_store.schema` when what is stored changes shape: copies of another schema are dropped (the queues and the
-    conflicts are kept when the older shape can still be sent: schemas 8 and 9 today). An update of the app
+    conflicts are kept when the older shape can still be sent: schemas 8, 9 and 10 today). An update of the app
     (`moncycle_store.schema`, or the `appVersion` of `server_info`, changes) drops the copy and reloads the page. Neither a build nor a
     commit is in `server_info`: a server update that keeps `APP_VERSION` does not reach a page that is open.
   - Exports are fetched and saved as a blob (`moncycle_store.download()`): the API answers its errors in JSON.
