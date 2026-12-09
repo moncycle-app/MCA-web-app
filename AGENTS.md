@@ -68,12 +68,13 @@ jQuery has been removed from the project (no dependency, no `<script>`, no `src/
     revision) sent before the day, whose write then deletes the cycle; the day waits while its release has not gone. A 409
     `cycle_has_content` (a comment written elsewhere meanwhile) is dropped and said, the notice opens the cycle's options.
     **The options of a cycle** (its heading, or its "⋯"): its days by kind and how much of it is filled in (`cycle_stats.js`: no other figure),
-    then its actions (`cycle_actions.js`, forms filled when the options open): its note, its first day moved within `start_bounds` (the first
-    cycle has no lower bound), its deletion (only the cycle goes: the question says where its days go), and, for a finished cycle, its days
-    left to fill in marked "not observed" (`queue_not_observed`: each day kept as it is), then its exports. **The note** shows under the
+    beside the days left to fill in of a finished cycle a link marks them all "not observed" (`queue_not_observed`: each day kept as it is), once a question has listed their dates, a line per run of days in a row (`not_observed_question`);
+    then its actions, a toolbar of quiet text buttons (`cycle_actions.js`, forms filled when the options open): its note, its first day moved
+    within `start_bounds` (the first cycle has no lower bound), its deletion apart at the end (only the cycle goes: the question says where its
+    days go); then its exports (one segmented control, the anonymous option beside it). **The note** shows under the
     heading (a `textarea` that reads as text, `form.cycle_note`): a focus edits it, leaving it saves it, Escape gives it back; the timeline
     is not drawn again while it is edited (`note_editing`), and a sync updates it in place (`refresh_cycle_notes`, the comment is not part of
-    `structure_of`). **The heading** says "de Nj" when every day is filled in, "– Nj à renseigner" (`--yellow-ink`) otherwise, and "à auj."
+    `structure_of`). **The heading** says "de Nj" when every day is filled in, "– Nj à renseigner" otherwise (the number in `--yellow`), and "à auj."
     for the cycle under way; it is drawn again when a day of the cycle changes (`refresh_cycle_heading`). The type of a cycle is changed in
     the settings only (the current cycle follows the account's).
     **Each cycle is shown in its own type** (`moncycle_store.type_at(date)`: its cycle's, else the account's): the parts `pas_*` of the

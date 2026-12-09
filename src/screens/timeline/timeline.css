@@ -308,17 +308,50 @@
 	}
 }
 
-.cycle_exports {
+/* a part of the options under a hairline, with a small title */
+.cycle_section {
+	margin-top: 12px;
+	padding-top: 10px;
+	border-top: 1px solid var(--hairline);
+}
+
+.cycle_section_title {
+	margin: 0 0 6px;
+	color: var(--muted);
+	font-size: 11px;
+	font-weight: 700;
+	letter-spacing: .08em;
+	text-transform: uppercase;
+}
+
+/* the exports: the three formats as one segmented control, the option beside it */
+.cycle_export_row {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 6px;
+	align-items: center;
+	gap: 8px 14px;
+}
+
+.cycle_exports {
+	display: inline-flex;
+	border-radius: var(--radius-s);
+	overflow: hidden;
+}
+
+.cycle_exports a.button {
+	padding: 5px 12px;
+	border-radius: 0;
+	font-size: 12px;
+}
+
+.cycle_exports a.button + a.button {
+	border-left: 1px solid var(--hairline);
 }
 
 .cycle_anonymous {
 	display: flex;
 	align-items: center;
 	gap: 6px;
-	margin-top: 8px;
 }
 
 .cycle_anonymous input {
@@ -1516,8 +1549,9 @@
 /* --- A cycle of its own (screens/timeline/cycle_actions.js): its note under the heading, its actions in its options ------------------- */
 
 /* the note of a cycle: a text field that reads as the discreet text it holds; a focus makes it a field again. Its lines as typed. */
+/* (its text 8px in, as the rows' content: the margin, the border and the padding of the field make the 8px) */
 .cycle_note {
-	margin: 2px 8px 8px;
+	margin: 2px 1px 8px;
 }
 
 textarea.cycle_comment {
@@ -1568,15 +1602,44 @@ textarea.cycle_comment:hover:not(:read-only) {
 	overflow: hidden;
 }
 
-/* the actions, under the figures: a row of buttons (the delete form is only its button), then the form that moves the first day */
+/* the actions, under the figures: a toolbar of quiet text buttons (the delete form is only its button, apart at the end), then the form
+** that moves the first day */
 .cycle_actions {
-	margin: 10px 0;
+	margin-top: 12px;
+	padding-top: 8px;
+	border-top: 1px solid var(--hairline);
 }
 
 .cycle_actions_row {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 6px;
+	align-items: center;
+	gap: 2px 4px;
+	margin: 0 -8px;
+}
+
+.cycle_actions_row :is(button, button.red) {
+	padding: 5px 8px;
+	border: 0;
+	background: none;
+	color: var(--green-ink);
+	font-size: 12px;
+	font-weight: 600;
+	letter-spacing: 0;
+	text-transform: none;
+}
+
+.cycle_actions_row :is(button, button.red):hover:not(:disabled) {
+	background-color: var(--chip);
+}
+
+.cycle_actions_row button[aria-expanded="true"] {
+	background-color: var(--chip);
+}
+
+.cycle_actions_row button.red {
+	margin-left: auto;
+	color: var(--red-ink);
 }
 
 .cycle_delete_form {
@@ -1589,6 +1652,9 @@ textarea.cycle_comment:hover:not(:read-only) {
 	align-items: center;
 	gap: 6px 10px;
 	margin-top: 8px;
+	padding: 8px 10px;
+	border-radius: var(--radius-s);
+	background-color: var(--card);
 }
 
 .cycle_move_form label {
@@ -1598,13 +1664,21 @@ textarea.cycle_comment:hover:not(:read-only) {
 	gap: 6px;
 }
 
+/* beside the days to fill in of a finished cycle */
 .cycle_not_observed_form {
-	margin-top: 8px;
+	display: contents;
 }
 
-/* the heading of a cycle with days left to fill in: their number in the colour of a day to fill in */
+.cycle_not_observed_form button.link_button {
+	margin-left: 4px;
+	font-size: 12px;
+	text-decoration: none;
+}
+
+/* the heading of a cycle with days left to fill in: their number in the yellow of a day to fill in (the stamp's own, bright: the words
+** beside it say what it is, the colour is no more than a cue) */
 .title .nb_jours.nb_to_fill {
-	color: var(--yellow-ink);
+	color: var(--yellow);
 }
 
 /* why a write of a cycle was refused: the bar at the bottom of the screen, over the one of the sync (it leaves the header of the day form,

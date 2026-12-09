@@ -25,10 +25,10 @@
 import { moncycle_store } from "../../js/model/store.js";
 import * as dates from "../../js/model/dates.js";
 import { t } from "../../js/core/i18n.js";
-import { date_long } from "../../js/model/format.js";
+import { date_compact, date_long } from "../../js/model/format.js";
 import { by_id, delegate, el } from "../../js/core/dom.js";
 import { stored_cycle_text } from "../../js/model/cycles.js";
-import { cycle_stats } from "../../js/model/cycle_stats.js";
+import { cycle_stats, day_runs } from "../../js/model/cycle_stats.js";
 import { close_cycle_options, open_cycle_options, refresh_open_cycle_stats, stats_method_at } from "./cycle_view.js";
 import { rebuild } from "./timeline.js";
 import { state } from "./state.js";
@@ -89,7 +89,8 @@ export function fill_cycle_actions(box) {
 	if (!cycle) return;
 	// a cycle made by the write of its day has no id until the sync gives it: nothing can be written to it yet
 	const editable = moncycle_store.is_editable(cycle);
-	const row = el("div", {class: "cycle_actions_row"});
+	// a toolbar: quiet text buttons, the deletion apart at its end
+	const row = el("div", {class: "cycle_actions_row", role: "toolbar", "aria-label": t("timeline.cycle_actions_label")});
 	if (box.dataset.view === "timeline") {
 		row.append(el("button", {type: "button", class: "cycle_note_button", "data-start": cycle.startDate, disabled: !editable,
 			text: t(stored_cycle_text(cycle.comment) !== null ? "timeline.cycle_note_edit" : "timeline.cycle_note_add")}));
@@ -144,14 +145,29 @@ function submit_delete(event) {
 	if (!moncycle_store.queue_cycle_delete(id, form.elements["lastWriteClientUtc"].value, parseInt(form.elements["base"].value))) show_cycle_notice(t("timeline.cycle_not_saved_yet"));
 }
 
+// The question asked before marking the days left to fill in "not observed": their dates, one line per run of days in a row (day numbers
+// of the cycle starting on `from`), the first RUNS_ASKED runs, then how many days are left out.
+const RUNS_ASKED = 8;
+export function not_observed_question(from, numbers) {
+	const on = (n) => date_compact(dates.parse(dates.add_days(from, n - 1)), false);
+	const runs = day_runs(numbers);
+	const lines = runs.slice(0, RUNS_ASKED).map((run) => run.first == run.last
+		? t("timeline.cycle_fill_not_observed_day", {day: t("timeline.stats_day", {n: run.first}), date: on(run.first)})
+		: t("timeline.cycle_fill_not_observed_run", {days: t("timeline.stats_day_range", {first: run.first, last: run.last}), start: on(run.first), end: on(run.last), count: run.last - run.first + 1}));
+	const more = runs.slice(RUNS_ASKED).reduce((sum, run) => sum + run.last - run.first + 1, 0);
+	if (more) lines.push(t("timeline.cycle_fill_not_observed_more", {count: more}));
+	return t("timeline.cycle_fill_not_observed_confirm", {count: numbers.length, days: lines.join("\n")});
+}
+
 // The days left to fill in of a finished cycle, marked "not observed": the dates are read from the copy when the form is sent (`from`, `to`).
 function submit_not_observed(event) {
 	const form = event.target;
 	if (!form.matches(".cycle_not_observed_form")) return;
 	event.preventDefault();
 	const from = form.elements["from"].value, to = form.elements["to"].value;
-	const left = cycle_stats(moncycle_store.days, from, to, stats_method_at(from)).to_fill.map((n) => dates.add_days(from, n - 1));
-	if (!left.length || !window.confirm(t("timeline.cycle_fill_not_observed_confirm", {count: left.length}))) return;
+	const numbers = cycle_stats(moncycle_store.days, from, to, stats_method_at(from)).to_fill;
+	if (!numbers.length || !window.confirm(not_observed_question(from, numbers))) return;
+	const left = numbers.map((n) => dates.add_days(from, n - 1));
 	form.elements["lastWriteClientUtc"].value = dates.now_in_utc();
 	moncycle_store.queue_not_observed(left, form.elements["lastWriteClientUtc"].value);
 	refresh_open_cycle_stats();
@@ -162,7 +178,8 @@ function submit_not_observed(event) {
 // "Add a note" of the options shows it). In the compact view, the text alone (cycle_note_recap_node).
 export function cycle_note_node(start) {
 	const cycle = moncycle_store.cycle_starting(start);
-	const area = el("textarea", {name: "comment", class: "cycle_comment", rows: "1", autocapitalize: "off",
+	// (no spelling marks on the text at rest: the field checks it while it is edited)
+	const area = el("textarea", {name: "comment", class: "cycle_comment", rows: "1", autocapitalize: "off", spellcheck: "false",
 		"aria-label": t("timeline.cycle_note_label"), placeholder: t("timeline.cycle_note_placeholder")});
 	const form = el("form", {class: "cycle_note", "data-start": start, action: "api/v3/cycle", method: "post"},
 		el("input", {type: "hidden", name: "id", value: ""}),
@@ -227,6 +244,7 @@ function note_focused(event) {
 	form.elements["base"].value = String(cycle.revision ?? 0);
 	form.dataset.before = area.value;
 	form.classList.add("editing");
+	area.spellcheck = true;
 	fit(area);
 }
 
@@ -237,6 +255,7 @@ function note_left(event) {
 	if (!form.classList.contains("editing")) return;
 	form.requestSubmit();
 	form.classList.remove("editing");
+	area.spellcheck = false;
 	area.style.height = "";
 	delete form.dataset.before;
 	refresh_cycle_notes();

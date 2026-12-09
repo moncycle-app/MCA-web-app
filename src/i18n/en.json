@@ -25,11 +25,13 @@
 	"timeline.but_view_maxi": "🔬 Full view",
 	"timeline.but_view_maxi._comment": "label of the view switch: it names the view it switches TO",
 	"timeline.but_view_mini": "🔭 Mini view",
-	"timeline.but_export_nfp": "🚀 export NFP",
+	"timeline.but_export_nfp": "🚀 NFP",
 	"timeline.unknown_type_note": "⚠️ Some keywords in this cycle have no type (“not set”). In the NFP file export they are written into the day’s comment, so if the file is imported again they will no longer be keywords. Choose their type in Settings › Sensations & observations before exporting.",
-	"timeline.but_export_csv": "🔢 export CSV",
-	"timeline.but_export_pdf": "📄 export PDF",
-	"timeline.label_anonymous_export": " anonymize PDF and NFP exports",
+	"timeline.but_export_csv": "🔢 CSV",
+	"timeline.but_export_pdf": "📄 PDF",
+	"timeline.cycle_exports_title": "Export",
+	"timeline.cycle_actions_label": "Manage the cycle",
+	"timeline.label_anonymous_export": "anonymize PDF and NFP exports",
 	"timeline.stats_kind_red": {
 		"one": "red",
 		"other": "red"
@@ -159,7 +161,7 @@
 	"timeline.cycle_title_end": "to {end}",
 	"timeline.cycle_title_end_today": "to today",
 	"timeline.cycle_title_to_fill": "Cycle from {start} {end} – {nb}d to fill in",
-	"timeline.cycle_title_to_fill._comment": "the heading of a cycle with days left to fill in: {nb} is their number (in the colour of a day to fill in), {end} is timeline.cycle_title_end or timeline.cycle_title_end_today",
+	"timeline.cycle_title_to_fill._comment": "the heading of a cycle with days left to fill in: {nb} is their number (in the yellow of a day to fill in), {end} is timeline.cycle_title_end or timeline.cycle_title_end_today",
 	"timeline.cycle_title_recap": "{nb}-day cycle from {start} {end}",
 	"timeline.cycle_title_recap_end": "to {end}",
 	"timeline.cycle_title_recap_end_today": "to today",
@@ -168,7 +170,7 @@
 	"timeline.cycle_note_edit": "📝 Edit the note",
 	"timeline.cycle_note_label": "Cycle note",
 	"timeline.cycle_note_placeholder": "Cycle note…",
-	"timeline.cycle_move": "📅 Change the first day",
+	"timeline.cycle_move": "📅 First day",
 	"timeline.cycle_move_label": "New first day",
 	"timeline.cycle_move_submit": "Save",
 	"timeline.cycle_not_saved_yet": "This cycle is being saved: you can change it once the app has synced (in a few seconds).",
@@ -177,13 +179,16 @@
 	"timeline.cycle_delete_days_previous": "They join the previous cycle.",
 	"timeline.cycle_delete_days_none": "They will no longer be part of any cycle.",
 	"timeline.cycle_delete_note": "The cycle note is deleted.",
-	"timeline.cycle_fill_not_observed": {
-		"one": "🤷‍♀️ Mark the day to fill in as not observed",
-		"other": "🤷‍♀️ Mark the {count} days to fill in as not observed"
-	},
+	"timeline.cycle_fill_not_observed": "🤷‍♀️ Mark all as not observed",
 	"timeline.cycle_fill_not_observed_confirm": {
-		"one": "The day to fill in of this cycle will be marked “day not observed”. Go on?",
-		"other": "The {count} days to fill in of this cycle will be marked “day not observed”. Go on?"
+		"one": "The day to fill in of this cycle will be marked “day not observed”:\n{days}\n\nGo on?",
+		"other": "The {count} days to fill in of this cycle will be marked “day not observed”:\n{days}\n\nGo on?"
+	},
+	"timeline.cycle_fill_not_observed_day": "• {day}: {date}",
+	"timeline.cycle_fill_not_observed_run": "• {days}: {start} to {end} ({count} days)",
+	"timeline.cycle_fill_not_observed_more": {
+		"one": "• and {count} other day",
+		"other": "• and {count} other days"
 	},
 	"timeline.cycle_has_content": "{date} starts a cycle that has a note: it stays its first day. To delete this cycle, open it.",
 	"timeline.cycle_exists": "A cycle already starts on {date}.",

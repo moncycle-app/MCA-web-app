@@ -4,6 +4,8 @@
 // API is scripted (test/support/fake_api.mjs).
 import test, { beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { install } from "./support/browser_stub.mjs";
 import { server, install_fake_api } from "./support/fake_api.mjs";
 
@@ -366,6 +368,22 @@ test("the actions of a cycle: its first day moves between the first days around 
 	assert.equal(start_bounds(store.cycle_by_id(3)).min, "2026-03-11");
 	assert.equal(has_previous_cycle(store.cycle_by_id(1)), false);
 	assert.equal(has_previous_cycle(store.cycle_by_id(2)), true);
+});
+
+test("marking the days left \"not observed\" asks with their dates, one line per run of days in a row, the rest counted", async () => {
+	const { not_observed_question } = await import("/screens/timeline/cycle_actions.js");
+	const i18n = await import("/js/core/i18n.js");
+	i18n.use_catalog(JSON.parse(readFileSync(fileURLToPath(new URL("../src/i18n/fr.json", import.meta.url)), "utf8")), "fr");
+	const bullets = (text) => text.split("\n").filter((line) => line.startsWith("•"));
+	const few = bullets(not_observed_question("2026-03-01", [3, 4, 5, 9, 12, 13]));
+	assert.equal(few.length, 3, "3-5, 9, 12-13");
+	assert.match(few[0], /3.*5/);
+	assert.match(few[1], /9/);
+	assert.doesNotMatch(few[1], /10|11/);
+	const many = [1, 3, 5, 7, 9, 11, 13, 15, 17, 18, 19, 21];
+	const asked = bullets(not_observed_question("2026-03-01", many));
+	assert.equal(asked.length, 9, "8 runs, then the days left out");
+	assert.match(asked[8], /\b4\b/, "17-19 and 21 left out: 4 days");
 });
 
 test("a day that stops starting a cycle with a comment: the comment is emptied first, then the day goes, on the revision it had", async () => {

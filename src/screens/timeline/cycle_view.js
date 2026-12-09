@@ -66,7 +66,7 @@ export function show_form_parts(date) {
 }
 
 // The heading of a cycle. A cycle with every day filled in: "Cycle du 3 mars au 29 mars de 27j", its length in green; with days left to fill
-// in: "Cycle du 3 mars au 29 mars – 4j à renseigner", their number in the colour of a day to fill in. The cycle under way ends "à auj." (today).
+// in: "Cycle du 3 mars au 29 mars – 4j à renseigner", their number in the yellow of a day to fill in. The cycle under way ends "à auj." (today).
 // `view` is "timeline" or "recap" (the compact view has its own words). What it is drawn from is kept on it: a day that changes draws it again
 // (refresh_cycle_heading).
 export function cycle_heading_node(tag, attrs, view, start, end, nb) {
@@ -193,7 +193,7 @@ export function cycle_option(c_date_str, c_end_str, view) {
 	const nfp_link = el("a", {id: `nfp_but_${id_suffix}_${view}`, class: "button", href: `${moncycle_config.api_url("/export/nfp")}?from=${c_date_str}&to=${c_end_str}&anonymous=false`, text: t("timeline.but_export_nfp")});
 	const csv_link = el("a", {class: "button", href: `${moncycle_config.api_url("/export/csv")}?from=${c_date_str}&to=${c_end_str}`, text: t("timeline.but_export_csv")});
 	const pdf_link = el("a", {id: `pdf_but_${id_suffix}_${view}`, class: "button", href: `${moncycle_config.api_url("/export/pdf")}?from=${c_date_str}&to=${c_end_str}&anonymous=false`, text: t("timeline.but_export_pdf")});
-	inner.append(el("div", {class: "cycle_exports"}, nfp_link, csv_link, pdf_link));
+	const exports = el("div", {class: "cycle_exports", role: "group", "aria-label": t("timeline.cycle_exports_title")}, nfp_link, csv_link, pdf_link);
 	// the checkbox applies to every export that can carry the user's identity: the PDF
 	// (name on the chart) and the NFP file (userInformation block). The CSV never does.
 	let anonymous_checkbox = el("input", {type: "checkbox", value: "1", id: `anonymous_${id_suffix}_${view}`, name: "privacy"});
@@ -211,8 +211,13 @@ export function cycle_option(c_date_str, c_end_str, view) {
 	let has_untyped = Object.keys(moncycle_store.days).some(function (date) {
 		return date >= c_date_str && date <= c_end_str && (moncycle_store.days[date].freeOther || []).length > 0;
 	});
-	if (has_untyped) inner.append(el("p", {class: "unknown_type_note", text: t("timeline.unknown_type_note")}));
-	inner.append(el("div", {class: "cycle_anonymous"}, anonymous_checkbox, el("label", {for: `anonymous_${id_suffix}_${view}`, class: "label_anonymous_export", text: t("timeline.label_anonymous_export")})));
+	// one block: its title, the three formats side by side, the option of the PDF and NFP files beside them
+	const block = el("section", {class: "cycle_section cycle_export_block"},
+		el("h3", {class: "cycle_section_title", text: t("timeline.cycle_exports_title")}),
+		el("div", {class: "cycle_export_row"}, exports,
+			el("div", {class: "cycle_anonymous"}, anonymous_checkbox, el("label", {for: `anonymous_${id_suffix}_${view}`, class: "label_anonymous_export", text: t("timeline.label_anonymous_export")}))));
+	if (has_untyped) block.append(el("p", {class: "unknown_type_note", text: t("timeline.unknown_type_note")}));
+	inner.append(block);
 	return options;
 }
 
@@ -294,14 +299,15 @@ function fill_node(stats, from, to, ongoing) {
 	});
 	const more = runs.slice(TODO_SHOWN).reduce((sum, run) => sum + run.last - run.first + 1, 0);
 	if (more) todo.append(el("span", {class: "stats_aside", text: t("timeline.stats_todo_more", {count: more})}));
-	box.append(todo);
+	// a finished cycle: all of them "not observed" at once, beside them
 	if (!ongoing) {
-		box.append(el("form", {class: "cycle_not_observed_form", action: "api/v3/day", method: "post"},
+		todo.append(el("form", {class: "cycle_not_observed_form", action: "api/v3/day", method: "post"},
 			el("input", {type: "hidden", name: "from", value: from}),
 			el("input", {type: "hidden", name: "to", value: to}),
 			el("input", {type: "hidden", name: "lastWriteClientUtc", value: ""}),
-			el("button", {type: "submit", text: t("timeline.cycle_fill_not_observed", {count: left})})));
+			el("button", {type: "submit", class: "link_button", text: t("timeline.cycle_fill_not_observed")})));
 	}
+	box.append(todo);
 	return box;
 }
 
