@@ -55,6 +55,7 @@
 	--yellow-edge: #a67c00;
 	--white: #ffffff;
 	--white-edge: #d2d2d2;
+	--white-tint: #f6f6f6;   /* a white day of the mini view, apart from the page */
 	--blue-ink: #3b78b8;
 	--blue-edge: #4f8cc8;
 	--blue-wash: #5a9ee0;
@@ -116,6 +117,7 @@
 		--yellow-edge: #fff0a8;
 		--white: #fbfbfb;
 		--white-edge: #fbfbfb;
+		--white-tint: var(--white);
 		--blue-ink: #8cc0f0;
 		--blue-edge: #8cc0f0;
 		--bar-neutral: #7a7a7a;

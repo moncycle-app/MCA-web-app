@@ -93,7 +93,7 @@ function cycle_fields(cycle) {
 
 /* --- the actions of a cycle, in its options ------------------------------------------------------------------------------------------- */
 // The box of the actions, filled when the options open (fill_cycle_actions), from the cycle as it is then. `view` is "timeline" or "recap":
-// the note is edited in the full view only.
+// the note is under the heading in the full view, and in the options in the compact one.
 export function cycle_actions_box(start, view) {
 	return el("div", {class: "cycle_actions", "data-start": start, "data-view": view});
 }
@@ -106,10 +106,8 @@ export function fill_cycle_actions(box) {
 	const editable = moncycle_store.is_editable(cycle);
 	// a toolbar: quiet text buttons, the deletion apart at its end
 	const row = el("div", {class: "cycle_actions_row", role: "toolbar", "aria-label": t("timeline.cycle_actions_label")});
-	if (box.dataset.view === "timeline") {
-		row.append(el("button", {type: "button", class: "cycle_note_button", "data-start": cycle.startDate, disabled: !editable,
-			text: t(stored_cycle_text(cycle.comment) !== null ? "timeline.cycle_note_edit" : "timeline.cycle_note_add")}));
-	}
+	row.append(el("button", {type: "button", class: "cycle_note_button", "data-start": cycle.startDate, disabled: !editable,
+		text: t(stored_cycle_text(cycle.comment) !== null ? "timeline.cycle_note_edit" : "timeline.cycle_note_add")}));
 	row.append(el("button", {type: "button", class: "cycle_move_button", "aria-expanded": "false", disabled: !editable, text: t("timeline.cycle_move")}));
 	row.append(el("form", {class: "cycle_delete_form", action: "api/v3/cycle", method: "post"}, ...cycle_fields(cycle),
 		el("button", {type: "submit", class: "red", disabled: !editable, text: t("timeline.cycle_delete")})));
@@ -121,6 +119,8 @@ export function fill_cycle_actions(box) {
 		el("input", {type: "submit", class: "primary", value: t("timeline.cycle_move_submit")}),
 		el("p", {class: "cycle_move_hint label_info", id: hint_id}));
 	set_move_bounds(move_form, cycle);
+	// the compact view has no note under the heading: its note is shown here, in the options
+	if (box.dataset.view === "recap") box.append(cycle_note_node(cycle.startDate));
 	box.append(row, move_form);
 	if (!editable) box.append(el("p", {class: "label_info", text: t("timeline.cycle_not_saved_yet")}));
 }
@@ -211,7 +211,7 @@ function submit_not_observed(event) {
 
 /* --- the note of a cycle, under its heading -------------------------------------------------------------------------------------------- */
 // The note of a cycle in the full view: a form with one text field that looks like the text it holds; hidden when there is none (the
-// "Add a note" of the options shows it). The compact view shows no note.
+// "Add a note" of the options shows it). In the compact view it is drawn in the options.
 export function cycle_note_node(start) {
 	const cycle = moncycle_store.cycle_starting(start);
 	// (no spelling marks on the text at rest: the field checks it while it is edited)
@@ -247,9 +247,11 @@ export function note_editing() {
 
 // "Add a note" / "Edit the note" of the options: the field of the full view, focused, the cursor at the end
 function focus_note(event, button) {
-	const form = document.querySelector(`#c-${button.dataset.start} .cycle_note`);
+	// in the compact view the note is in the options themselves, which stay open; in the full view it is under the heading
+	const in_options = button.closest(".cycle_actions").querySelector(".cycle_note");
+	const form = in_options || document.querySelector(`#c-${button.dataset.start} .cycle_note`);
 	if (!form) return;
-	close_cycle_options();
+	if (!in_options) close_cycle_options();
 	form.hidden = false;
 	const area = form.elements["comment"];
 	area.focus();

@@ -224,20 +224,16 @@
 	margin-top: 0;
 }
 
-/* the two demo links and the lost-password link of the sign-in card */
+/* the demo link and the lost-password link of the sign-in card */
 [data-screen="auth"] .content center {
 	margin-top: 12px;
 	font-size: .9em;
 }
 
-[data-screen="auth"] .content center:has(#but_demo_mucus) {
+[data-screen="auth"] .content center:has(#but_demo) {
 	margin-top: 24px;
 	padding-top: 20px;
 	border-top: 1px solid var(--line);
-}
-
-[data-screen="auth"] .content center + center:has(#but_demo_fc) {
-	margin-top: 8px;
 }
 
 .public_screen .register_commente {

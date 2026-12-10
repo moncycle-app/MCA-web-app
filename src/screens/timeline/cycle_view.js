@@ -393,15 +393,16 @@ export function day_timeline2timeline(j) {
 				let temp = parseFloat(j.temperature);
 				// how warm, from 0 (36.5° and under) to 1 (37.5° and over): the colours are in timeline.css, the chart's curve takes the same
 				const heat = String(temperature_heat(temp));
-				const temp_cell = el("span", {class: "t not_mucus not_fc", text: format_temperature(temp)});
+				// the time it was taken sits inside the pill, smaller, so that it takes little room beside the keywords
+				const temp_cell = el("span", {class: "t not_mucus not_fc"}, el("span", {class: "tv", text: format_temperature(temp)}));
+				if (j.time_temp_taken) {
+					const [hh, mm] = j.time_temp_taken.substring(0,5).split(':');
+					const time = t("timeline.temperature_time", {hh: String(Number(hh)), mm});
+					temp_cell.append(el("span", {class: "th", text: time}));
+					temp_cell.title = t("timeline.temperature_time_label") + time;
+				}
 				temp_cell.style.setProperty("--heat", heat);
 				day_timeline.append(temp_cell);
-				if (j.time_temp_taken) {
-					let hm = j.time_temp_taken.substring(0,5).split(':');
-					const time_cell = el("span", {class: "th mucus not_fc not_mucus", text: t("timeline.temperature_time", {hh: hm[0], mm: hm[1]})});
-					time_cell.style.setProperty("--heat", heat);
-					day_timeline.append(time_cell);
-				}
 				tbd = false;
 			}
 			if (method.fc && j.fc_score) tbd = false;

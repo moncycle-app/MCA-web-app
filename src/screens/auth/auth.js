@@ -20,7 +20,7 @@ import { moncycle_captcha } from "../../js/services/captcha.js";
 import { api } from "../../js/core/api.js";
 import { field } from "../../js/core/dom.js";
 import { attach_terms_link } from "../../js/core/public_footer.js";
-import { t, t_map, attach_language_select } from "../../js/core/i18n.js";
+import { t, t_map, attach_language_select, requested_language } from "../../js/core/i18n.js";
 import { has_session } from "../../js/core/router.js";
 import { device } from "../../js/core/device.js";
 
@@ -110,15 +110,13 @@ export const screen = {
 		// decodes %2B) is read as a space by URLSearchParams, and an address never holds a space: it is a "+".
 		const login_email = ctx.query.get("login_email");
 		by_id(root, "i_login_email").value = login_email === null ? "" : login_email.trim().replace(/ /g, "+");
-		// the two public demo accounts
-		for (const [id, email] of [["but_demo_mucus", "demo.bl@moncycle.app"], ["but_demo_fc", "demo.fc@moncycle.app"]]) {
-			by_id(root, id).addEventListener("click", (event) => {
-				event.preventDefault();
-				by_id(root, "i_login_email").value = email;
-				by_id(root, "i_password").value = "demo";
-				form.requestSubmit();
-			}, listen);
-		}
+		// the public demo account of the language of the page (one a language; English when the page's has none)
+		by_id(root, "but_demo").addEventListener("click", (event) => {
+			event.preventDefault();
+			by_id(root, "i_login_email").value = moncycle_store.demo_emails[requested_language().toUpperCase()] || moncycle_store.demo_emails.EN;
+			by_id(root, "i_password").value = "demo";
+			form.requestSubmit();
+		}, listen);
 	},
 
 	unmount() { },
