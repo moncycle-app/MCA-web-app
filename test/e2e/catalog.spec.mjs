@@ -28,7 +28,7 @@ test.describe("browser in French", () => {
 test("the settings screen is filled from the catalog", async ({ page, signed_in }) => {
 	await signed_in.goto("/#/settings");
 	await check_catalog_applied(page);
-	for (const name of ["suivi", "profil", "affichage", "descriptions", "donnees", "connexion", "appareils"]) {
+	for (const name of ["tracking", "profile", "display", "descriptions", "data", "sign_in", "devices"]) {
 		await page.locator("#menu_" + name).click();
 		await check_catalog_applied(page);
 		await page.locator("#nav_back").click();

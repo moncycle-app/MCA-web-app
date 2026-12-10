@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as dates from "/js/model/dates.js";
-import { fc_score_to_codified, fc_score_from_api, fc_note_regex, fc_note_problems, fc_note_from_packed, fc_note_from_boxes, fc_boxes_from_note, fc_boxes_unticked_by } from "/js/model/fc_notation.js";
+import { fc_score_to_codified, fc_score_from_api, fc_note_regex, fc_note_problems, fc_note_from_boxes, fc_boxes_from_note, fc_boxes_unticked_by } from "/js/model/fc_notation.js";
 import { description_from_api, resolve, exists, of_day, to_day_fields } from "/js/model/descriptions.js";
 import { day_from_api, day_to_api, blank_day, is_blank, day_from_body, stamp_from_api } from "/js/model/day.js";
 import * as cycles from "/js/model/cycles.js";
@@ -185,19 +185,6 @@ test("what is accepted of a note is read whole, and the note of any day the serv
 		}
 });
 
-test("a body queued before the note was split takes the shape of the API", () => {
-	assert.deepEqual(fc_note_from_packed({ codifiedBleedingObservation: "VLB", codifiedMucusSensation: "10", codifiedMucusObservation: "KL", codifiedNumberObservations: "AD", codifiedPainObservations: null }), {
-		codifiedBleedingObservation: "VL", codifiedBleedingBrown: true, codifiedMucusSensation: "10",
-		codifiedMucusObservation: ["K", "L"], codifiedNumberObservations: "AD", codifiedPainObservations: null,
-	});
-	assert.equal(fc_note_from_packed({ codifiedBleedingObservation: "BL" }).codifiedBleedingObservation, "L");
-	assert.equal(fc_note_from_packed({ codifiedBleedingObservation: "BL" }).codifiedBleedingBrown, true);
-	assert.equal(fc_note_from_packed({ codifiedBleedingObservation: "B" }).codifiedBleedingObservation, null);
-	assert.equal(fc_note_from_packed({ codifiedMucusSensation: "0" }).codifiedMucusSensation, "0");
-	assert.deepEqual(fc_note_from_packed({ codifiedMucusObservation: "CK" }).codifiedMucusObservation, ["C", "K"]);
-	assert.deepEqual(fc_note_from_packed({}).codifiedMucusObservation, []);
-});
-
 test("a day of the form and its twin in the copy hold the note's boolean and list", () => {
 	const blank = blank_day("2026-03-10");
 	assert.equal(blank.codifiedBleedingBrown, false);
@@ -308,8 +295,6 @@ test("cycles: span, peak marks, counters", () => {
 	assert.deepEqual(cycles.peak_follow_days("2026-03-30", 5), [
 		{ date: "2026-03-31", n: 1 }, { date: "2026-04-01", n: 2 }, { date: "2026-04-02", n: 3 }, { date: "2026-04-04", n: 5 }]);
 	assert.deepEqual(cycles.counter_days("2026-03-30", 3), [{ date: "2026-03-30", n: 1 }, { date: "2026-03-31", n: 2 }, { date: "2026-04-01", n: 3 }]);
-	assert.equal(cycles.nfp_method_from_api("fertilityCare", true), 4);
-	assert.equal(cycles.nfp_method_from_api("unknown", false), 2);
 });
 
 // The days of a cycle from letters, one per day from `from`: R G Y a stamp, B the white one with a baby, g a green one with a baby, N not

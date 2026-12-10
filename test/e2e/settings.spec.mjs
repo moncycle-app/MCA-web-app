@@ -15,7 +15,7 @@ test("every panel opens from the menu", async ({ page, signed_in }) => {
 });
 
 test("the nickname saves by itself", async ({ page, signed_in }) => {
-	await signed_in.goto("/#/settings/profil");
+	await signed_in.goto("/#/settings/profile");
 	const saved = page.waitForResponse((answer) => answer.url().endsWith("/api/v3/account") && answer.request().method() !== "GET");
 	await page.locator("#i_nickname").fill("Nouveau pseudo");
 	await page.locator("#i_nickname").blur();
@@ -28,7 +28,7 @@ test("the nickname saves by itself", async ({ page, signed_in }) => {
 const posted = (page) => page.waitForResponse((answer) => answer.url().endsWith("/api/v3/account") && answer.request().method() === "POST");
 
 test("the date order is saved alone and the day rows follow it, then it is reset with null", async ({ page, signed_in, account }) => {
-	await signed_in.goto("/#/settings/affichage");
+	await signed_in.goto("/#/settings/display");
 	const reset = page.locator('form[data-setting="dateOrder"] button[name="reset"]');
 	await expect(reset).toBeDisabled();
 	await expect(reset).toBeHidden();   // at its default, there is nothing to go back to
@@ -41,7 +41,7 @@ test("the date order is saved alone and the day rows follow it, then it is reset
 	await page.goto("/");
 	// "T NOV 3": the initial, the month on 3 letters, the day (and ", 25" when the year is not this one)
 	await expect(page.locator("#timeline .d").first()).toHaveText(/^\S [^\d\s]{3} \d{1,2}(, \d\d)?$/);
-	await page.goto("/#/settings/affichage");
+	await page.goto("/#/settings/display");
 	saved = posted(page);
 	await reset.click();
 	expect((await saved).request().postDataJSON()).toEqual({ dateOrder: null });
@@ -53,7 +53,7 @@ test("the date order is saved alone and the day rows follow it, then it is reset
 });
 
 test("the colour behind the days can be switched off", async ({ page, signed_in, account }) => {
-	await signed_in.goto("/#/settings/affichage");
+	await signed_in.goto("/#/settings/display");
 	await expect(page.locator("#i_day_background")).toBeChecked();
 	const saved = posted(page);
 	await page.locator('label[for="i_day_background"]').click();   // the box itself is drawn by its label
@@ -64,7 +64,7 @@ test("the colour behind the days can be switched off", async ({ page, signed_in,
 });
 
 test("the temperature unit is offered with the temperature, and a refused change puts the control back", async ({ page, signed_in, account }) => {
-	await signed_in.goto("/#/settings/affichage");
+	await signed_in.goto("/#/settings/display");
 	await expect(page.locator("#f_temperature_unit")).toBeHidden();   // the account does not track the temperature
 	await account.request.post(`${API}/api/v3/account`, { data: { temperatureTracking: true }, headers: { "Content-Type": "application/json", ...account.auth } });
 	await page.reload();
@@ -107,7 +107,7 @@ async function second_device(browser, account, base_url) {
 }
 
 test("the thermal average is an account setting: sent alone, kept across a reload and on another device, reset with null", async ({ page, signed_in, account, browser }, info) => {
-	await signed_in.goto("/#/settings/affichage");
+	await signed_in.goto("/#/settings/display");
 	await expect(page.locator("#f_thermal_average")).toBeHidden();   // the account does not track the temperature
 	await track_temperature(account);
 	await page.reload();
@@ -130,7 +130,7 @@ test("the thermal average is an account setting: sent alone, kept across a reloa
 	await expect(page.locator("#i_thermal_average")).toBeChecked();
 	// the person's other device
 	const other = await second_device(browser, account, info.project.use.baseURL);
-	await other.page.goto("/#/settings/affichage");
+	await other.page.goto("/#/settings/display");
 	await expect(other.page.locator("#i_thermal_average")).toBeChecked();
 	await other.context.close();
 	// back to the default
@@ -152,14 +152,14 @@ test("the thermal average box is absent when the server does not send the settin
 		delete body.data.settings.thermalAverage;   // an older server, or one of the person's own
 		await route.fulfill({ response: answer, json: body });
 	});
-	await signed_in.goto("/#/settings/affichage");
+	await signed_in.goto("/#/settings/display");
 	await expect(page.locator("#f_temperature_unit")).toBeVisible();   // the temperature is tracked: the panel is drawn from this account
 	await expect(page.locator("#f_thermal_average")).toBeHidden();
 });
 
 test("a refused thermal average puts the box back and says why", async ({ page, signed_in, account }) => {
 	await track_temperature(account);
-	await signed_in.goto("/#/settings/affichage");
+	await signed_in.goto("/#/settings/display");
 	await expect(page.locator("#i_thermal_average")).not.toBeChecked();
 	await page.route("**/api/v3/account", (route) => route.request().method() === "POST"
 		? route.fulfill({ status: 400, json: { error: { code: "validation_failed", message: "Validation failed.", details: { issues: [{ field: "thermalAverage", code: "unknown_field", message: "unknown field" }] } } } })

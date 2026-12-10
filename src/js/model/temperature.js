@@ -28,8 +28,8 @@ export function to_celsius(value, unit = "C") {
 
 // How warm a temperature (Celsius) is drawn, from 0 (36.5° and under) to 1 (37.5° and over): the timeline's temperature pills mix --temp-cold and
 // --temp-hot by it (timeline.css), and the chart's curve and points take the same colours.
-export const HEAT_COLD = 36.5;
-export const HEAT_HOT = 37.5;
+const HEAT_COLD = 36.5;
+const HEAT_HOT = 37.5;
 export function heat(celsius) {
 	return Math.min(1, Math.max(0, (celsius - HEAT_COLD) / (HEAT_HOT - HEAT_COLD))) || 0;
 }

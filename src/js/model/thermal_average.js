@@ -18,7 +18,7 @@
 ** the API's OpenAPI file): the PDF of an export and the other apps draw the same H from the same days. */
 import { add_days } from "./dates.js";
 
-export const OFFSET_CELSIUS = 0.3;   // a DELTA in Celsius, not a temperature: in Fahrenheit it is 0.3 x 9/5 = 0.54, never +32
+const OFFSET_CELSIUS = 0.3;   // a DELTA in Celsius, not a temperature: in Fahrenheit it is 0.3 x 9/5 = 0.54, never +32
 
 const mean = (values) => values.reduce((sum, value) => sum + value, 0) / values.length;
 

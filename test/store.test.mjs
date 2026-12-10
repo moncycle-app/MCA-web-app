@@ -8,6 +8,7 @@ import { server, install_fake_api, location_calls } from "./support/fake_api.mjs
 install();
 install_fake_api();
 const { moncycle_store: store } = await import("/js/model/store.js");
+const { blank_day } = await import("/js/model/day.js");
 const { moncycle_config } = await import("/js/core/config.js");
 moncycle_config.set_api_url("/api/v3");   // the default is relative to the page
 
@@ -124,33 +125,12 @@ test("a 401 that is a wrong password is not the end of the session", () => {
 });
 
 test("the body of a day read keeps the note's boolean and list", () => {
-	const read = { ...store.blank_day(DAY), codifiedBleedingBrown: true, codifiedMucusObservation: ["K", "L"], codifiedMucusSensation: "0", cycleDay: 3 };
+	const read = { ...blank_day(DAY), codifiedBleedingBrown: true, codifiedMucusObservation: ["K", "L"], codifiedMucusSensation: "0", cycleDay: 3 };
 	const again = store.body_of_day(read, "2026-03-10T10:00:00Z");
 	assert.equal(again.codifiedBleedingBrown, true);
 	assert.deepEqual(again.codifiedMucusObservation, ["K", "L"]);
 	assert.equal(again.codifiedMucusSensation, "0");
 	assert.equal(again.cycleDay, undefined);
-});
-
-test("a copy of schema 8 is dropped, its queue kept with the note of the API", () => {
-	localStorage.setItem("data_version", "8/16dev/test-webapp");
-	localStorage.setItem("data_account", JSON.stringify(ACCOUNT));
-	localStorage.setItem("data_last_sync", JSON.stringify("2026-03-10T00:00:00Z"));
-	localStorage.setItem("data_day_" + DAY, JSON.stringify({ date: DAY, codifiedBleedingObservation: "VLB", codifiedMucusObservation: "KL" }));
-	const packed = { ...body(), codifiedBleedingObservation: "VLB", codifiedMucusSensation: "10", codifiedMucusObservation: "KL" };
-	localStorage.setItem("data_pending", JSON.stringify({ [DAY]: { op: "put", body: packed }, "2026-03-09": { op: "delete", lastWriteClientUtc: null } }));
-	store.init();
-	// the copy is gone; the day of the queue is shown from the queue (the user's latest), not from the old copy
-	assert.deepEqual(Object.keys(store.days), [DAY]);
-	assert.equal(store.days[DAY].codifiedBleedingObservation, "VL");
-	assert.equal(store.last_sync, null);
-	assert.equal(store.pending_count(), 2);
-	const kept = JSON.parse(localStorage.getItem("data_pending"))[DAY].body;
-	assert.equal(kept.codifiedBleedingObservation, "VL");
-	assert.equal(kept.codifiedBleedingBrown, true);
-	assert.deepEqual(kept.codifiedMucusObservation, ["K", "L"]);
-	assert.equal(kept.comment, packed.comment);
-	assert.equal(store.pending["2026-03-09"].op, "delete");
 });
 
 test("a copy of another schema is dropped, with its queue", () => {
@@ -236,7 +216,6 @@ test("an API generation out of the range blocks every write and keeps the queue"
 ** says (412 revision_mismatch with details.current), and cleans the texts it stores as the real one does.
 ** ------------------------------------------------------------------------ */
 const { clean_text, clean_label } = await import("/js/model/text.js");
-const { blank_day } = await import("/js/model/day.js");
 
 let db = {};
 const day_in_db = (date) => db[date] || { ...blank_day(date), revision: 0 };
@@ -321,21 +300,11 @@ test("the day form keeps the revision it opened on, a sync under it does not mov
 	store.end_edit();
 });
 
-test("a new day is sent with If-Match \"0\"; an entry of an older version of the app without If-Match", async () => {
+test("a new day is sent with If-Match \"0\"", async () => {
 	with_revisions();
 	store.queue_day(body());
 	await store.flush();
 	assert.equal(if_match_of(day_writes()[0]), '"0"');
-
-	server.requests.length = 0;
-	localStorage.setItem("data_version", "9/16dev/test-webapp");
-	localStorage.setItem("data_pending", JSON.stringify({ "2026-03-11": { op: "put", body: body({ date: "2026-03-11" }) } }));
-	store.init();
-	assert.equal(store.pending["2026-03-11"].base, undefined);
-	await store.flush();
-	assert.equal(day_writes().length, 1);
-	assert.equal(if_match_of(day_writes()[0]), undefined);
-	assert.equal(store.pending_count(), 0);
 });
 
 test("a cleared day keeps the revision of the ETag of its 204, and the next write names it", async () => {

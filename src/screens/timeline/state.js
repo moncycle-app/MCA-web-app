@@ -41,7 +41,7 @@ export function reset_state() {
 	graphs : {},
 	cycle_cursor : 0,
 	date_loaded: null,
-	constante : {},
+	account : {},
 	description : [],
 	day_timeline : {},
 	timeline_asc : true,

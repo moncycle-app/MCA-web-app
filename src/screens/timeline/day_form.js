@@ -21,7 +21,7 @@ import { clean_label } from "../../js/model/text.js";
 import { fc_boxes_from_note, fc_boxes_unticked_by, fc_note_from_boxes, fc_note_problems, fc_note_regex } from "../../js/model/fc_notation.js";
 import { type_from_int, unsent_description } from "../../js/model/descriptions.js";
 import { day_timeline2recap } from "./recap_view.js";
-import { day_timeline2timeline, hide_method_parts, is_fc_at, show_form_parts, draw_peak_marks, refresh_cycle_heading } from "./cycle_view.js";
+import { day_timeline2timeline, hide_method_parts, method_at, show_form_parts, draw_peak_marks, refresh_cycle_heading } from "./cycle_view.js";
 import { cycle_delete_question, has_previous_cycle } from "./cycle_actions.js";
 import { graph_preparation_data } from "./chart_view.js";
 import { rebuild, show_conflicts, track_day, view_day } from "./timeline.js";
@@ -38,21 +38,16 @@ function check(id, checked = true) {
 	if (box) box.checked = checked;
 }
 
-// the values of the boxes ticked
-function checked_values(selector) {
-	return [...document.querySelectorAll(selector)].filter((box) => box.checked).map((box) => box.value);
-}
-
 export function bulk_show_hide() {
 	display(by_id("bulk_form"), is_hidden(by_id("bulk_form")));
 }
 
 // The moment of the last save of the open day, at the foot of its form (empty for a day never saved).
 // A recent one says "maintenant" and the line is drawn again when the two minutes are over.
-export function show_last_write(day) {
+function show_last_write(day) {
 	clearTimeout(state.last_write_timer);
 	let moment = day.last_write ? new Date(day.last_write) : null;
-	let box = by_id("jour_form_last_write");
+	let box = by_id("day_form_last_write");
 	box.replaceChildren();
 	box.removeAttribute("title");
 	if (moment === null || isNaN(moment)) return;
@@ -86,7 +81,7 @@ export function go_blank_or_empty() {
 }
 
 // A chip is the description's name (see day_to_api); its id only ties the label to the box. A change of the box saves the day.
-export function render_desc_chip(sdesc, active) {
+function render_desc_chip(sdesc, active) {
 	let id = "i_desc_" + state.desc_chip_count++;
 	const box = el("input", {type: "checkbox", name: "description[]", value: sdesc.name, id: id, class: "i_desc"});
 	box.checked = !!active;
@@ -94,7 +89,7 @@ export function render_desc_chip(sdesc, active) {
 	return el("span", {class: "desc_chip"}, box, el("label", {for: id, text: sdesc.name}));
 }
 
-// wires the "+ nouvelle sensation/observation" affordances in jour_form; there is no
+// wires the "+ nouvelle sensation/observation" affordances in day_form; there is no
 // equivalent for "autre" since that legacy type can't be created or converted to (see open_menu)
 export function bind_desc_add_forms() {
 	document.querySelectorAll(".desc_add_toggle").forEach(function (toggle) {
@@ -160,38 +155,38 @@ export function open_menu(e, date = null) {
 	let stamp = j.stamp? j.stamp : "";
 	// the long date with its weekday in a span of its own (not bold), then the day of the cycle as a badge
 	const long_date = date_long_node(o_date, el("span", {class: "jf_weekday", text: weekday_name(o_date)}));
-	by_id("jour_form_titre").replaceChildren(el("span", {class: "jf_date"}, long_date), el("span", {class: "jf_day", text: t("timeline.day_number", {n: j.pos})}));
+	by_id("day_form_title").replaceChildren(el("span", {class: "jf_date"}, long_date), el("span", {class: "jf_day", text: t("timeline.day_number", {n: j.pos})}));
 	let arrow = {"next" : t("timeline.arrow_up"), "prev" : t("timeline.arrow_down")};
 	if (!state.timeline_asc) arrow = {"next" : t("timeline.arrow_down"), "prev" : t("timeline.arrow_up")};
-	by_id("jour_form_prev").textContent = t("timeline.but_day_step", {arrow: arrow["prev"], day: t("timeline.day_number", {n: j.pos-1})});
-	by_id("jour_form_next").textContent = t("timeline.but_day_step", {arrow: arrow["next"], day: t("timeline.day_number", {n: j.pos+1})});
+	by_id("day_form_prev").textContent = t("timeline.but_day_step", {arrow: arrow["prev"], day: t("timeline.day_number", {n: j.pos-1})});
+	by_id("day_form_next").textContent = t("timeline.but_day_step", {arrow: arrow["next"], day: t("timeline.day_number", {n: j.pos+1})});
 	let date_cursor = new Date(j.date_obs);
 	date_cursor.setDate(date_cursor.getDate()+1);
 	let str_date_cursor = dates.str(date_cursor);
 	if (state.day_timeline[str_date_cursor] && !state.day_timeline[str_date_cursor].cycle_1st_day) {
-		by_id("jour_form_next").setAttribute("date", str_date_cursor);
-		display(by_id("jour_form_next"), true);
+		by_id("day_form_next").setAttribute("date", str_date_cursor);
+		display(by_id("day_form_next"), true);
 	}
-	else display(by_id("jour_form_next"), false);
+	else display(by_id("day_form_next"), false);
 	date_cursor.setDate(date_cursor.getDate()-2);
 	str_date_cursor = dates.str(date_cursor);
 	if (j.pos-1 > 0 && state.day_timeline[str_date_cursor]) {
-		by_id("jour_form_prev").setAttribute("date", str_date_cursor);
-		display(by_id("jour_form_prev"), true);
+		by_id("day_form_prev").setAttribute("date", str_date_cursor);
+		display(by_id("day_form_prev"), true);
 	}
-	else display(by_id("jour_form_prev"), false);
+	else display(by_id("day_form_prev"), false);
 	by_id("form_data").reset();
 	by_id("fc_msg").replaceChildren();
 	by_id("fc_errors").replaceChildren();
 	by_id("fc_errors").hidden = true;
-	display(by_id("jour_form_saving"), false);
-	display(by_id("jour_form_saved"), false);
-	display(by_id("jour_form_unsent"), !!moncycle_store.pending[date]);
+	display(by_id("day_form_saving"), false);
+	display(by_id("day_form_saved"), false);
+	display(by_id("day_form_unsent"), !!moncycle_store.pending[date]);
 	show_conflicts();
 	by_id("form_date").value = j.date_obs;
 	// the form of the type of the day's cycle (a FertilityCare cycle has the FertilityCare form, whatever the account's notation is now)
 	show_form_parts(date);
-	const fc = is_fc_at(date);
+	const fc = method_at(date).fc;
 	by_id("form_fc_saved").value = fc ? j.fc_score ?? "" : "";
 	if (j.fc_score && fc) {
 		by_id("form_fc").value = j.fc_score;
@@ -244,8 +239,8 @@ export function open_menu(e, date = null) {
 		page.style.overflow = "hidden";
 		page.style.touchAction = "none";
 	});
-	display(by_id("jour_form"), true);
-	by_id("jour_form").scrollTop = 0;
+	display(by_id("day_form"), true);
+	by_id("day_form").scrollTop = 0;
 	by_id("timeline").classList.add("flou");
 	by_id("recap").classList.add("flou");
 }
@@ -258,7 +253,7 @@ export function close_menu(e) {
 	by_id("timeline").classList.remove("flou");
 	by_id("recap").classList.remove("flou");
 	display(by_id("bulk_form"), false);
-	display(by_id("jour_form"), false);
+	display(by_id("day_form"), false);
 	state.menu_opened_date = null;
 	moncycle_store.end_edit();
 	// the cycles moved while the form was open: draw them again from the copy
@@ -288,9 +283,9 @@ function ends_its_cycle(date) {
 
 export function submit_menu(event) {
 	if (state.menu_opened_date !== null && !ends_its_cycle(state.menu_opened_date)) return;
-	display(by_id("jour_form_saving"), true);
-	display(by_id("jour_form_saved"), false);
-	display(by_id("jour_form_unsent"), false);
+	display(by_id("day_form_saving"), true);
+	display(by_id("day_form_saved"), false);
+	display(by_id("day_form_unsent"), false);
 	by_id("form_save_time").value = dates.now_in_utc();
 	const source = event && event.currentTarget;
 	if (source && source.id == "form_fc") fc_note2form();
@@ -395,7 +390,7 @@ function fc_error_item(problem) {
 	return item;
 }
 
-export function fc_test_note() {
+function fc_test_note() {
 	const note = by_id("form_fc").value;
 	const message = by_id("fc_msg");
 	const errors = by_id("fc_errors");
@@ -425,7 +420,7 @@ function fc_boxes() {
 }
 
 // The note the boxes make.
-export function fc_form2note() {
+function fc_form2note() {
 	const ticked = [...fc_boxes()].filter((box) => box.checked).map((box) => box.id);
 	by_id("form_fc").value = fc_note_from_boxes(ticked, by_id("form_fc").value);
 }

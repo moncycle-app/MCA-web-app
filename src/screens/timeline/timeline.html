@@ -1,18 +1,18 @@
 <header class="app_header">
 	<h1 class="logo"><img class="logo_mark" src="img/logo.svg" alt="" width="32" height="32" /><span data-i18n="timeline.loading" id="name"></span></h1>
 	<div class="logo_sub" data-i18n="common.on_app"><span data-slot="app">mon<span class="logo_cycle">cycle</span>.app</span></div>
-	<button data-i18n="timeline.previous_cycle" type="button" id="load_cycle" class="nav_button main_button"></button>
-	<button data-i18n="timeline.view_mini_button" id="but_mini_maxi" class="nav_button main_button"></button>
-	<a data-i18n="timeline.settings_button" class="nav_button main_button" href="#/settings"></a>
+	<button data-i18n="timeline.previous_cycle" type="button" id="load_cycle" class="nav_button main_button" hidden></button>
+	<button data-i18n="timeline.view_mini_button" id="but_mini_maxi" class="nav_button main_button" hidden></button>
+	<a data-i18n="timeline.settings_button" class="nav_button main_button" hidden href="#/settings"></a>
 	<!-- Not in src/i18n/: a browser without script cannot read the catalog. -->
 	<noscript><p class="red">Cette application a besoin de Javascript pour fonctionner.</p></noscript>
 </header>
-<div class="actu" id="actu">
+<div class="news" id="news">
 	<span data-i18n="timeline.news_tag" class="tag"></span>
-	<strong class="actu_title" id="actu_title"></strong>
-	<p class="actu_text" id="actu_text"></p>
-	<button data-i18n="timeline.news_read" type="button" id="lire_actu"></button>
-	<button data-i18n="timeline.news_close" type="button" id="fermer_actu"></button>
+	<strong class="news_title" id="news_title"></strong>
+	<p class="news_text" id="news_text"></p>
+	<button data-i18n="timeline.news_read" type="button" id="news_read"></button>
+	<button data-i18n="timeline.news_close" type="button" id="news_close"></button>
 </div>
 <div class="sync_status" id="sync_status"></div>
 <!-- why a write of a cycle, or of its first day, was refused (screens/timeline/cycle_actions.js), and the cycle it is about -->
@@ -29,46 +29,46 @@
 </a>
 <div class="content macro" id="recap"></div>
 <div class="content micro" id="timeline"></div>
-<div id="jour_form" class="popup">
-	<div id="jour_form_header">
+<div id="day_form" class="popup">
+	<div id="day_form_header">
 		<div class="jf_bar">
-			<button data-i18n="timeline.form_close" type="button" id="jour_form_close"></button>
-			<button data-i18n="timeline.form_bulk_icon" type="button" id="jour_form_bulk_but" class="jf_icon"></button>
-			<button data-i18n="timeline.form_submit_icon" type="button" id="jour_form_submit" class="jf_icon"></button>
+			<button data-i18n="timeline.form_close" type="button" id="day_form_close"></button>
+			<button data-i18n="timeline.form_bulk_icon" type="button" id="day_form_bulk_but" class="jf_icon"></button>
+			<button data-i18n="timeline.form_submit_icon" type="button" id="day_form_submit" class="jf_icon"></button>
 			<span class="jf_nav">
-				<button data-i18n="timeline.day_next" type="button" id="jour_form_next" class="but_j_nav"></button>
-				<button data-i18n="timeline.day_previous" type="button" id="jour_form_prev" class="but_j_nav"></button>
+				<button data-i18n="timeline.day_next" type="button" id="day_form_next" class="but_j_nav"></button>
+				<button data-i18n="timeline.day_previous" type="button" id="day_form_prev" class="but_j_nav"></button>
 			</span>
 		</div>
 		<div id="bulk_form">
 			<span data-i18n="timeline.bulk_text"><input data-slot="input" id="i_bulk_count" type="number" value="3" min="1" max="365" class="" /></span>
 			<button data-i18n="timeline.bulk_apply" type="button" id="bulk_but_submit"></button>
 		</div>
-		<div id="jour_form_titre" class="uppercase"></div>
+		<div id="day_form_title" class="uppercase"></div>
 	</div>
 	<form id="form_data">
 		<input type="hidden" id="form_date" name="date" value="" />
 		<input type="hidden" id="form_save_time" name="last_write_client_UTC" value="" />
 		<section class="jf_section">
-			<span data-i18n="timeline.stamps_title" class="categorie"></span>
+			<span data-i18n="timeline.stamps_title" class="form_part"></span>
 			<div class="jf_stamps">
 				<label data-i18n="timeline.stamp_red" for="go_red" class="go_color go_color_red"><input data-slot="input" type="radio" name="stamp" id="go_red" value="R" /></label>
 				<label data-i18n="timeline.stamp_green" for="go_green" class="go_color go_color_green"><input data-slot="input" type="radio" name="stamp" id="go_green" value="G" /></label>
 				<label data-i18n="timeline.stamp_yellow" for="go_yellow" class="go_color go_color_yellow"><input data-slot="input" type="radio" name="stamp" id="go_yellow" value="Y" /></label>
-				<label for="go_vide" class="go_color go_color_empty"><input type="radio" name="stamp" id="go_vide" value="" checked /><span data-i18n="timeline.stamp_empty" id="blank_or_empty"></span></label>
+				<label for="go_empty" class="go_color go_color_empty"><input type="radio" name="stamp" id="go_empty" value="" checked /><span data-i18n="timeline.stamp_empty" id="blank_or_empty"></span></label>
 			</div>
 			<div class="jf_chips">
 				<input type="checkbox" name="baby" id="go_baby" value="BB" /><label data-i18n="timeline.stamp_baby" for="go_baby"></label>
 			</div>
 		</section>
-		<section class="jf_section pas_mucus pas_mucus_temp">
+		<section class="jf_section not_mucus not_mucus_temp">
 			<div id="fc_score_holder">
-				<span data-i18n="timeline.fc_note_label" class="categorie pas_temp"></span> <span id="fc_msg"></span>
+				<span data-i18n="timeline.fc_note_label" class="form_part not_temp"></span> <span id="fc_msg"></span>
 				<input data-i18n-attr="placeholder:timeline.fc_note_placeholder" type="text" autocapitalize="characters" name="fc_score" id="form_fc" />
 				<input type="hidden" name="fc_saved_note" id="form_fc_saved" />
 			</div>
 			<ul id="fc_errors" class="fc_errors" hidden></ul>
-			<span data-i18n="timeline.bleeding_title" class="categorie pas_temp"></span>
+			<span data-i18n="timeline.bleeding_title" class="form_part not_temp"></span>
 			<div class="jf_chips jf_codes">
 				<input class="fc_form_note" type="checkbox" name="fc_bleeding" id="fc_h" value="H" /><label data-i18n="timeline.bleeding_h" for="fc_h"><b data-slot="b">H</b></label>
 				<input class="fc_form_note" type="checkbox" name="fc_bleeding" id="fc_m" value="M" /><label data-i18n="timeline.bleeding_m" for="fc_m"><b data-slot="b">M</b></label>
@@ -77,7 +77,7 @@
 				<input class="fc_form_note" type="checkbox" name="fc_bleeding" id="fc_vh" value="VH" /><label data-i18n="timeline.bleeding_vh" for="fc_vh"><b data-slot="b">VH</b></label>
 				<input class="fc_form_note" type="checkbox" name="fc_bleeding" id="fc_b" value="B" /><label data-i18n="timeline.bleeding_b" for="fc_b"><b data-slot="b">B</b></label>
 			</div>
-			<span data-i18n="timeline.sensations_title" class="categorie pas_temp"></span>
+			<span data-i18n="timeline.sensations_title" class="form_part not_temp"></span>
 			<div class="jf_chips jf_codes">
 				<input class="fc_form_note fc_sens" type="checkbox" name="fc_sens" id="fc_0" value="0" /><label data-i18n="timeline.sensation_0" for="fc_0"><b data-slot="b">0</b></label>
 				<input class="fc_form_note fc_sens" type="checkbox" name="fc_sens" id="fc_2" value="2" /><label data-i18n="timeline.sensation_2" for="fc_2"><b data-slot="b">2</b></label>
@@ -88,7 +88,7 @@
 				<input class="fc_form_note fc_sens" type="checkbox" name="fc_sens" id="fc_10wl" value="10WL" /><label data-i18n="timeline.sensation_10wl" for="fc_10wl"><b data-slot="b">10WL</b></label>
 				<input class="fc_form_note fc_sens_L" type="checkbox" name="fc_sens" id="fc_l" value="L" /><label data-i18n="timeline.sensation_l" for="fc_l"><b data-slot="b">L</b></label>
 			</div>
-			<span data-i18n="timeline.finger_test_title" class="categorie pas_temp"></span>
+			<span data-i18n="timeline.finger_test_title" class="form_part not_temp"></span>
 			<div class="jf_chips jf_codes">
 				<input class="fc_obs fc_form_note" type="checkbox" name="fc_c" id="fc_6" value="6" /><label data-i18n="timeline.finger_6" for="fc_6"><b data-slot="b">6</b></label>
 				<input class="fc_obs fc_form_note" type="checkbox" name="fc_c" id="fc_8" value="8" /><label data-i18n="timeline.finger_8" for="fc_8"><b data-slot="b">8</b></label>
@@ -100,20 +100,20 @@
 				<input class="fc_obs fc_form_note" type="checkbox" name="fc_y" id="fc_y" value="Y" /><label data-i18n="timeline.finger_y" for="fc_y"><b data-slot="b">Y</b></label>
 				<input class="fc_obs fc_form_note" type="checkbox" name="fc_r" id="fc_r" value="R" /><label data-i18n="timeline.finger_r" for="fc_r"><b data-slot="b">R</b></label>
 			</div>
-			<span data-i18n="timeline.recurrence_title" class="categorie pas_temp"></span>
+			<span data-i18n="timeline.recurrence_title" class="form_part not_temp"></span>
 			<div class="jf_chips jf_codes">
 				<input class="fc_form_note" type="checkbox" name="fc_recurrence" id="fc_x1" value="X1" /><label data-i18n="timeline.recurrence_x1" for="fc_x1"><b data-slot="b">X1</b></label>
 				<input class="fc_form_note" type="checkbox" name="fc_recurrence" id="fc_x2" value="X2" /><label data-i18n="timeline.recurrence_x2" for="fc_x2"><b data-slot="b">X2</b></label>
 				<input class="fc_form_note" type="checkbox" name="fc_recurrence" id="fc_x3" value="X3" /><label data-i18n="timeline.recurrence_x3" for="fc_x3"><b data-slot="b">X3</b></label>
 				<input class="fc_form_note" type="checkbox" name="fc_recurrence" id="fc_ad" value="AD" /><label data-i18n="timeline.recurrence_ad" for="fc_ad"><b data-slot="b">AD</b></label>
 			</div>
-			<span data-i18n="timeline.pain_title" class="categorie pas_temp"></span>
+			<span data-i18n="timeline.pain_title" class="form_part not_temp"></span>
 			<div class="jf_chips jf_codes">
 				<input class="fc_form_note" type="checkbox" name="fc_pain" id="fc_ap" value="AP" /><label data-i18n="timeline.pain_ap" for="fc_ap"><b data-slot="b">AP</b></label>
 				<input class="fc_form_note" type="checkbox" name="fc_pain" id="fc_rap" value="RAP" /><label data-i18n="timeline.pain_rap" for="fc_rap"><b data-slot="b">RAP</b></label>
 				<input class="fc_form_note" type="checkbox" name="fc_pain" id="fc_lap" value="LAP" /><label data-i18n="timeline.pain_lap" for="fc_lap"><b data-slot="b">LAP</b></label>
 			</div>
-			<span data-i18n="timeline.arrow_title" class="categorie"></span>
+			<span data-i18n="timeline.arrow_title" class="form_part"></span>
 			<div class="jf_chips">
 				<input class="fc_form_note" type="radio" name="fc_arrow" id="fc_fh" value="↑" /><label data-i18n="timeline.arrow_up_icon" for="fc_fh"></label>
 				<input class="fc_form_note" type="radio" name="fc_arrow" id="fc_fb" value="↓" /><label data-i18n="timeline.arrow_down_icon" for="fc_fb"></label>
@@ -121,8 +121,8 @@
 				<input class="fc_form_note" type="radio" name="fc_arrow" id="fc_fr" value="" checked /><label data-i18n="timeline.arrow_none" for="fc_fr"></label>
 			</div>
 		</section>
-		<section class="jf_section pas_mucus pas_fc">
-			<span data-i18n="timeline.temperature_title" class="categorie"></span>
+		<section class="jf_section not_mucus not_fc">
+			<span data-i18n="timeline.temperature_title" class="form_part"></span>
 			<div class="jf_temp">
 				<span class="jf_temp_value">
 					<input type="number" step="0.1" min="0" max="99" name="temp" id="form_temp" /><span id="form_temp_unit"></span>
@@ -132,10 +132,10 @@
 				</span>
 			</div>
 		</section>
-		<section class="jf_section pas_fc pas_fc_temp">
+		<section class="jf_section not_fc not_fc_temp">
 			<div class="desc_picker">
 				<div class="desc_category">
-					<span data-i18n="timeline.descriptions_sensations" class="categorie"></span>
+					<span data-i18n="timeline.descriptions_sensations" class="form_part"></span>
 					<div class="desc_chips" id="menu_sensation_container"></div>
 					<button data-i18n="timeline.new_sensation" type="button" class="desc_add_toggle" data-desc-type="2"></button>
 					<div class="desc_add_form" id="desc_add_form_sensation" data-desc-type="2">
@@ -146,7 +146,7 @@
 					</div>
 				</div>
 				<div class="desc_category">
-					<span data-i18n="timeline.descriptions_observations" class="categorie"></span>
+					<span data-i18n="timeline.descriptions_observations" class="form_part"></span>
 					<div class="desc_chips" id="menu_observation_container"></div>
 					<button data-i18n="timeline.new_observation" type="button" class="desc_add_toggle" data-desc-type="1"></button>
 					<div class="desc_add_form" id="desc_add_form_observation" data-desc-type="1">
@@ -157,40 +157,39 @@
 					</div>
 				</div>
 				<div class="desc_category" id="desc_category_other">
-					<span data-i18n="timeline.descriptions_other" class="categorie"></span>
+					<span data-i18n="timeline.descriptions_other" class="form_part"></span>
 					<div class="desc_chips" id="menu_autre_container"></div>
 					<p data-i18n="timeline.descriptions_other_hint" class="desc_hint"><a data-i18n="timeline.descriptions_other_link" data-slot="a" href="#/settings/descriptions"></a></p>
 				</div>
 			</div>
 		</section>
 		<section class="jf_section">
-			<span data-i18n="timeline.events_title" class="categorie"></span>
+			<span data-i18n="timeline.events_title" class="form_part"></span>
 			<div class="jf_events">
 				<div class="jf_check"><input type="checkbox" name="cycle_1st_day" id="ev_cycle_1st_day" class="ev_reload" value="1" /><label data-i18n="timeline.event_new_cycle" for="ev_cycle_1st_day"></label></div>
 				<div class="jf_check"><input type="checkbox" name="union_sex" id="ev_union" value="1" /><label data-i18n="timeline.event_union" for="ev_union"></label></div>
-				<div class="jf_check"><input type="checkbox" name="is_peak" id="ev_is_peak" value="1" /><label data-i18n="timeline.event_peak_icon" for="ev_is_peak"><span data-i18n="timeline.event_peak_day" data-slot="span" class="pas_fc pas_fc_temp"></span><span data-i18n="timeline.event_peak_mucus" data-slot="span2" class="pas_mucus pas_mucus_temp"></span></label></div>
-				<div class="jf_check pas_fc pas_fc_temp"><input type="checkbox" id="ev_counter_start_actif" value="1" /><label data-i18n="timeline.event_counter_before" for="ev_counter_start_actif"></label><input id="ev_counter_start_nb" type="number" value="3" min="1" /><label data-i18n="timeline.event_counter_after" for="ev_counter_start_actif"></label></div>
+				<div class="jf_check"><input type="checkbox" name="is_peak" id="ev_is_peak" value="1" /><label data-i18n="timeline.event_peak_icon" for="ev_is_peak"><span data-i18n="timeline.event_peak_day" data-slot="span" class="not_fc not_fc_temp"></span><span data-i18n="timeline.event_peak_mucus" data-slot="span2" class="not_mucus not_mucus_temp"></span></label></div>
+				<div class="jf_check not_fc not_fc_temp"><input type="checkbox" id="ev_counter_start_actif" value="1" /><label data-i18n="timeline.event_counter_before" for="ev_counter_start_actif"></label><input id="ev_counter_start_nb" type="number" value="3" min="1" /><label data-i18n="timeline.event_counter_after" for="ev_counter_start_actif"></label></div>
 				<input type="hidden" id="ev_hidden_counter_start" name="counter_start" value="0" />
 				<div class="jf_check"><input type="checkbox" name="day_not_observed" id="ev_not_observed" value="1" /><label data-i18n="timeline.event_not_observed" for="ev_not_observed"></label></div>
 				<div class="jf_check"><input type="checkbox" name="observation_paused" id="ev_observation_paused" class="ev_reload" value="1" /><label data-i18n="timeline.event_paused" for="ev_observation_paused"></label></div>
 			</div>
 		</section>
 		<section class="jf_section">
-			<label data-i18n="timeline.comment_title" for="from_com" class="categorie"></label>
+			<label data-i18n="timeline.comment_title" for="from_com" class="form_part"></label>
 			<textarea name="comment" id="from_com" autocapitalize="off" maxlength="512"></textarea>
 			<span data-i18n="timeline.comment_hint" class="label_info"></span>
 		</section>
-		<div id="jour_form_suppr_holder">
-			<span id="jour_form_last_write"></span>
+		<div id="day_form_foot">
+			<span id="day_form_last_write"></span>
 			<button data-i18n="timeline.delete_day" id="day_form_delete" type="button" class="red"></button>
 		</div>
-		<div id="form_err" class="err"></div>
 	</form>
 	<!-- how the save of the day went: a toast at the bottom of the screen ("saved" fades by itself) -->
 	<div class="jf_status" role="status">
-		<span data-i18n="timeline.form_saving" class="popup_save_status" id="jour_form_saving"></span>
-		<span data-i18n="timeline.form_saved" class="popup_save_status green" id="jour_form_saved"></span>
-		<span data-i18n="timeline.form_unsent" class="popup_save_status red" id="jour_form_unsent"></span>
-		<a data-i18n="timeline.form_conflict" class="popup_save_status red" id="jour_form_conflict" href="#/conflicts"></a>
+		<span data-i18n="timeline.form_saving" class="popup_save_status" id="day_form_saving"></span>
+		<span data-i18n="timeline.form_saved" class="popup_save_status green" id="day_form_saved"></span>
+		<span data-i18n="timeline.form_unsent" class="popup_save_status red" id="day_form_unsent"></span>
+		<a data-i18n="timeline.form_conflict" class="popup_save_status red" id="day_form_conflict" href="#/conflicts"></a>
 	</div>
 </div>

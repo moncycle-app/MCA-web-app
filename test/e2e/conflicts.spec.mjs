@@ -20,8 +20,8 @@ async function conflict_from_page(page, account, mine, theirs) {
 	await write_elsewhere(account, theirs);
 	await page.locator("#from_com").fill(mine);
 	await page.locator("#from_com").blur();
-	await expect(page.locator("#jour_form_conflict")).toBeVisible();
-	await page.locator("#jour_form_close").click();
+	await expect(page.locator("#day_form_conflict")).toBeVisible();
+	await page.locator("#day_form_close").click();
 	await expect(page.locator("#conflicts_signal")).toBeVisible();
 	await page.locator("#conflicts_signal").click();
 	const card = page.locator("#cf-" + today());

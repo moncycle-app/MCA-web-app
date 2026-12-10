@@ -28,7 +28,6 @@
 ** "meta.locale".
 */
 
-
 // The languages the interface is offered in, by their code in the API (the language of an account is one of EN FR ES DE IT PL PT): the ones
 // that have a catalog. Adding one is its catalog here and its code in this list.
 export const LANGUAGES = ["EN", "FR"];
@@ -40,7 +39,6 @@ let language = FALLBACK;   // the catalog actually used
 let requested = FALLBACK;   // the language asked for, which can have no catalog (then English is used): what the news item follows
 const warned = new Set();
 
-export function current_language() { return language; }
 export function requested_language() { return requested; }
 export function locale() { return String(catalog["meta.locale"] || fallback_catalog["meta.locale"] || "fr-FR"); }
 
@@ -101,7 +99,7 @@ export function language_from_browser(navigator_languages) {
 /* --- the language selects -------------------------------------------------- */
 // The name of each language in that language (the same whatever the language of the interface): {EN: "English", FR: "Français", ...}
 let names = null;
-export function language_names() {
+function language_names() {
 	if (!names) {
 		names = fetch("i18n/languages.json", {credentials: "omit"})
 			.then((answer) => (answer.ok ? answer.json() : {}))

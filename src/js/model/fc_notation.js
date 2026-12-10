@@ -158,18 +158,3 @@ export function fc_boxes_from_note(text) {
 	];
 }
 
-// The note fields of a body queued before the note had these fields (localStorage, store schema 8): the bleeding packed ("VLB", "BL" for L
-// with brown), the letters in one string, and what may have been ticked twice. Only what the old form could hold is expected.
-export function fc_note_from_packed(body) {
-	const first_code = (value, codes) => starts_with_code(String(value ?? "").toUpperCase(), codes) ?? null;
-	const bleeding = String(body.codifiedBleedingObservation ?? "").toUpperCase();
-	const letters = String(body.codifiedMucusObservation ?? "").toUpperCase();
-	return {
-		codifiedBleedingObservation : first_code(bleeding.replace("B", ""), FLOWS),
-		codifiedBleedingBrown : bleeding.includes("B"),
-		codifiedMucusSensation : first_code(body.codifiedMucusSensation, DISCHARGES),
-		codifiedMucusObservation : LETTERS.filter((letter) => letters.includes(letter)),
-		codifiedNumberObservations : first_code(body.codifiedNumberObservations, NUMBERS),
-		codifiedPainObservations : first_code(body.codifiedPainObservations, PAINS),
-	};
-}

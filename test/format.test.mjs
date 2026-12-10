@@ -15,7 +15,7 @@ const i18n = await import("/js/core/i18n.js");
 const { moncycle_store: store } = await import("/js/model/store.js");
 const format = await import("/js/model/format.js");
 const { day_to_api, day_from_api } = await import("/js/model/day.js");
-const { constante_from_api, structure_of, account_setting } = await import("/js/model/cycles.js");
+const { structure_of, account_setting } = await import("/js/model/cycles.js");
 
 const setting = (value, is_set = true, standard = value) => ({ value, isSet: is_set, default: standard });
 function account(settings = {}) {
@@ -98,7 +98,7 @@ test("settings: the value, the default, and a reset with null", () => {
 	const before = store.set_setting("dayBackgroundColor", false);
 	assert.equal(store.setting("dayBackgroundColor"), false);
 	assert.deepEqual(store.account.settings.dayBackgroundColor, { value: false, isSet: true, default: true });
-	assert.equal(constante_from_api(store.account).day_background_color, false);
+	assert.equal(account_setting(store.account, "dayBackgroundColor"), false);
 	// the server refused: back to what it was
 	store.restore_setting("dayBackgroundColor", before);
 	assert.deepEqual(store.account.settings.dayBackgroundColor, { value: true, isSet: false, default: true });
@@ -126,7 +126,7 @@ test("settings: each optional setting makes a round trip through the copy", () =
 });
 
 test("the timeline reads its order, and redraws when a format changes", () => {
-	assert.equal(constante_from_api(account({ timelineAscending: setting(false) })).timeline_asc, false);
+	assert.equal(account_setting(account({ timelineAscending: setting(false) }), "timelineAscending"), false);
 	const base = structure_of(account());
 	assert.notEqual(structure_of(account({ timelineAscending: setting(false) })), base);
 	assert.notEqual(structure_of(account({ dateOrder: setting("MONTH_FIRST") })), base);

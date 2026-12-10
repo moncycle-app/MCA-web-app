@@ -153,7 +153,7 @@ test("cycle_has_content from the server: a note set elsewhere since the page rea
 	await expect(page.locator("#cycle_notice")).toBeVisible();
 	expect((await current_cycle(account)).comment).toBe("set elsewhere");
 	await page.locator("#cycle_notice_open").click();
-	await expect(page.locator("#jour_form")).toBeHidden();
+	await expect(page.locator("#day_form")).toBeHidden();
 	await expect(options(page, days_ago(4))).toHaveClass(/open/);
 });
 
@@ -181,7 +181,7 @@ test("a finished cycle: its days left to fill in marked not observed at once, it
 	page.once("dialog", (dialog) => dialog.accept());
 	await options(page, days_ago(10)).locator(".cycle_not_observed_form button").click();
 	await expect(heading(page, days_ago(10)).locator(".nb_to_fill")).toHaveCount(0);
-	await expect(heading(page, days_ago(10)).locator(".nb_jours")).toHaveText("6");
+	await expect(heading(page, days_ago(10)).locator(".day_count")).toHaveText("6");
 	await expect.poll(async () => {
 		const answer = await account.request.get(`${API}/api/v3/day/${days_ago(7)}`, { headers: account.auth });
 		return (await answer.json()).data.dayNotObserved;
@@ -189,7 +189,7 @@ test("a finished cycle: its days left to fill in marked not observed at once, it
 });
 
 test("a new notation in the settings is the current cycle's too (meta.currentCycleUpdated)", async ({ page, signed_in, account }) => {
-	await signed_in.goto("/#/settings/suivi");
+	await signed_in.goto("/#/settings/tracking");
 	const cycle_read = page.waitForResponse((answer) => /\/api\/v3\/cycle\/\d+$/.test(answer.url()) && answer.request().method() === "GET");
 	await page.locator("label[for=m_fertility_care]").click();
 	expect((await cycle_read).ok()).toBe(true);

@@ -32,7 +32,7 @@ import { t } from "../../js/core/i18n.js";
 // What colours the points and the curve: "stamp" (the day's stamp) or "heat" (the temperature, from --temp-cold to --temp-hot).
 export const CURVE_COLOURS = "stamp";
 
-export const css_color = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const css_color = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 // The colours of a chart, from css/theme.css.
 export function palette() {
@@ -63,7 +63,7 @@ export function with_alpha(color, alpha) {
 	return c ? `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${alpha})` : color;
 }
 // the colour of a temperature (Celsius), as its pill in the timeline
-export const heat_color = (p, celsius) => mix(p.cold, p.hot, heat(celsius));
+const heat_color = (p, celsius) => mix(p.cold, p.hot, heat(celsius));
 
 // The colours of a day's point: {fill, edge, line}. By stamp: red, green, yellow (a stamp with a baby in its colour), the white one (its edge and
 // its piece of curve in --white-edge, which shows on a light page), none: --neutral; the edge is the fill (a ring of the page's colour would cut
@@ -145,7 +145,7 @@ export const tap_plugin = {
 
 // ---- the peak day ----
 // gap: between the badge and the plot, more than the largest point (radius 8 and its ring, on hover), which can stand on the top of the plot
-export const PEAK = { band: 14, band_alpha: 0.16, line: 1.5, badge: 11, emoji: 13, gap: 12 };
+const PEAK = { band: 14, band_alpha: 0.16, line: 1.5, badge: 11, emoji: 13, gap: 12 };
 const has_peak = (chart) => !!chart.peak_line && chart.peak_line.labels.length > 0;
 const peak_xs = (chart) => (has_peak(chart) ? chart.peak_line.labels : []).map((label) => chart.scales.x.getPixelForValue(label)).filter(Number.isFinite);
 const badge_y = (chart) => chart.chartArea.top - PEAK.gap - PEAK.badge;
@@ -280,7 +280,7 @@ export function scales(p) {
 // ---- the tooltip: the day under a tap or the pointer ----
 const STAMP_KEYS = { R: "timeline.chart_stamp_red", G: "timeline.chart_stamp_green", Y: "timeline.chart_stamp_yellow" };
 // the lines that tell a day's stamp and peak
-export function day_notes(day) {
+function day_notes(day) {
 	const notes = [];
 	if (!day) return notes;
 	const stamp = day.stamp || "";

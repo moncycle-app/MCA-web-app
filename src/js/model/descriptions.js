@@ -14,7 +14,7 @@
 
 /* Descriptions (the keywords of a day): their types, the shape the screens read, and how a day carries them (by name). */
 
-export const type_to_int = {"undefined": 0, "observation": 1, "sensation": 2};
+const type_to_int = {"undefined": 0, "observation": 1, "sensation": 2};
 export const type_from_int = {0: "undefined", 1: "observation", 2: "sensation"};
 
 // the API's Description -> the shape the screens read; `id` is null for one made here that the server has not created yet
@@ -36,7 +36,7 @@ export function exists(list, name, type, another_than) {
 }
 
 // The fields of a Day that hold names, with the type of description each holds
-export const day_fields = [["freeMucusObservation", 1], ["freeMucusSensation", 2], ["freeOther", 0]];
+const day_fields = [["freeMucusObservation", 1], ["freeMucusSensation", 2], ["freeOther", 0]];
 
 // the names a day carries -> the descriptions of the list (or placeholders), in the order observation, sensation, other
 export function of_day(day, list) {

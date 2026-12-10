@@ -29,7 +29,7 @@ import { date_compact, date_long } from "../../js/model/format.js";
 import { by_id, delegate, el } from "../../js/core/dom.js";
 import { stored_cycle_text, start_bounds as cycle_start_bounds, within_start_bounds } from "../../js/model/cycles.js";
 import { cycle_stats, day_runs } from "../../js/model/cycle_stats.js";
-import { close_cycle_options, open_cycle_options, refresh_open_cycle_stats, stats_method_at } from "./cycle_view.js";
+import { close_cycle_options, open_cycle_options, refresh_open_cycle_stats, method_at } from "./cycle_view.js";
 import { rebuild } from "./timeline.js";
 import { state } from "./state.js";
 
@@ -72,7 +72,7 @@ export function has_previous_cycle(cycle) {
 }
 // What a deletion of the cycle does to its days and its note, in the user's words: its days join the cycle before, or no cycle when it is
 // the first one; its note goes with it.
-export function cycle_deletion_text(cycle) {
+function cycle_deletion_text(cycle) {
 	const before = has_previous_cycle(cycle);
 	const days = t(before ? "timeline.cycle_delete_days_previous" : "timeline.cycle_delete_days_none");
 	return stored_cycle_text(cycle.comment) !== null ? days + " " + t("timeline.cycle_delete_note") : days;
@@ -201,7 +201,7 @@ function submit_not_observed(event) {
 	if (!form.matches(".cycle_not_observed_form")) return;
 	event.preventDefault();
 	const from = form.elements["from"].value, to = form.elements["to"].value;
-	const numbers = cycle_stats(moncycle_store.days, from, to, stats_method_at(from)).to_fill;
+	const numbers = cycle_stats(moncycle_store.days, from, to, method_at(from)).to_fill;
 	if (!numbers.length || !window.confirm(not_observed_question(from, numbers))) return;
 	const left = numbers.map((n) => dates.add_days(from, n - 1));
 	form.elements["lastWriteClientUtc"].value = dates.now_in_utc();
@@ -327,7 +327,7 @@ function save_note_now() {
 /* --- the notice of a refusal ----------------------------------------------------------------------------------------------------------- */
 let notice_cycle = null;   // the id of the cycle its "Open the cycle" button opens
 
-export function show_cycle_notice(text, open_id = null) {
+function show_cycle_notice(text, open_id = null) {
 	notice_cycle = open_id;
 	by_id("cycle_notice_text").textContent = text;
 	by_id("cycle_notice_open").hidden = open_id === null || !moncycle_store.cycle_by_id(open_id);

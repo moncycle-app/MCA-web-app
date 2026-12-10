@@ -17,17 +17,14 @@ import { moncycle_store } from "../../../js/model/store.js";
 import { t, t_map } from "../../../js/core/i18n.js";
 import { description_from_api, type_from_int, exists } from "../../../js/model/descriptions.js";
 import { clean_label } from "../../../js/model/text.js";
-import { by_id, el, delegate } from "../../../js/core/dom.js";
-import { settings_api, settings_error, settings_form_say, settings_read, settings_say, settings_state, settings_sync_later } from "../common.js";
-import { settings_text } from "../text.js";
+import { by_id, el, delegate, field, say } from "../../../js/core/dom.js";
+import { settings_api, settings_error, settings_form_say, settings_local_date, settings_state, settings_sync_later } from "../common.js";
 
-/* ===========================================================================
-** 5b. SENSATIONS & OBSERVATIONS: the keywords of the cervical mucus method
-** ======================================================================== */
+// Sensations and observations: the keywords of the cervical mucus method
 
 // The API says "sensation"; the page keeps the integer of the old forms.
 // shown before a keyword's name, so that its type is known without opening it
-export const settings_desc_type_icon = {0: "❓", 1: "👀", 2: "🧠"};
+const settings_desc_type_icon = {0: "❓", 1: "👀", 2: "🧠"};
 
 let settings_descriptions = [];   // {id, name, type, use_count, sent}; `sent` is the last name and type sent, before the answer
 let settings_desc_last_edit = 0;
@@ -35,14 +32,13 @@ let settings_desc_last_edit = 0;
 const settings_desc_ids = new WeakMap();
 let settings_desc_move_run = null;   // while a move into the comments runs: {dates: {date: true}, done, refused: [dates]}
 
-
-export function settings_desc_find(id) {
+function settings_desc_find(id) {
 	return settings_descriptions.find(function (known) { return known.id === id; });
 }
 
 // another_than: the keyword being edited, which is not a duplicate of itself (its saved name can be the one typed back while the answer
 // to the change that took it away is still on its way)
-export function settings_desc_exists(name, type, another_than) {
+function settings_desc_exists(name, type, another_than) {
 	return exists(settings_descriptions, name, type, another_than);
 }
 
@@ -53,11 +49,11 @@ export function settings_descriptions_load() {
 		settings_desc_draw();
 		settings_desc_unknown_update();
 	}, function (failure) {
-		if (by_id("desc_msg")) settings_say(by_id("desc_msg"), "error", settings_error(failure));
+		if (by_id("desc_msg")) say(by_id("desc_msg"), "error", settings_error(failure));
 	});
 }
 
-export function settings_desc_draw() {
+function settings_desc_draw() {
 	const container = by_id("desc_froms_container");
 	container.replaceChildren();
 	if (settings_descriptions.length == 0) {
@@ -68,13 +64,13 @@ export function settings_desc_draw() {
 }
 
 // The notice about keywords with no type shows only while one exists (here, in the list and above the export).
-export function settings_desc_unknown_update() {
+function settings_desc_unknown_update() {
 	const hidden = !settings_descriptions.some(function (known) { return known.type == 0; });
 	document.querySelectorAll(".desc_unknown_note").forEach(function (note) { note.hidden = hidden; });
 }
 
 // The keywords a row can be merged into: every other one, listed again each time the row is touched (others come and go).
-export function settings_desc_merge_options(row) {
+function settings_desc_merge_options(row) {
 	const select = row.querySelector(".desc_merge");
 	if (!select) return;
 	const id = settings_desc_ids.get(row);
@@ -90,7 +86,7 @@ export function settings_desc_merge_options(row) {
 
 // A keyword is a form: its line (type's emoji, name, count) and, under it while it is the one being edited, its type and its two buttons.
 // Built with the DOM, never as HTML: a name is free text and would break out of value="...".
-export function settings_desc_row(description) {
+function settings_desc_row(description) {
 	const type_select = el("select", {name: "type", class: "desc_type", "aria-label": "Type"},
 		el("option", {value: "2", selected: description.type == 2, text: t("settings.desc_type_sensation_option")}),
 		el("option", {value: "1", selected: description.type == 1, text: t("settings.desc_type_observation_option")}),
@@ -115,13 +111,13 @@ export function settings_desc_row(description) {
 }
 
 // A description is kept trimmed and in lower case (the server does the same): what is typed is compared and sent that way.
-export function settings_desc_row_name(row) {
+function settings_desc_row_name(row) {
 	return clean_label(row.querySelector(".desc_name").value);
 }
 
 // Name or type changed: save it. Only a difference is sent (focus, Tab and arrows make events with none): what is typed is compared with
 // what was sent last, or else what is saved.
-export function settings_desc_save(row) {
+function settings_desc_save(row) {
 	const id = settings_desc_ids.get(row);
 	const known = settings_desc_find(id);
 	const name = settings_desc_row_name(row);
@@ -134,15 +130,15 @@ export function settings_desc_save(row) {
 
 	const edit = ++settings_desc_last_edit;
 	const line = row.querySelector(".form_msg");
-	if (name == "") return settings_say(line, "error", t("settings.desc_name_empty"));
-	if (settings_desc_exists(name, type, id)) return settings_say(line, "error", t("settings.desc_duplicate"));
+	if (name == "") return say(line, "error", t("settings.desc_name_empty"));
+	if (settings_desc_exists(name, type, id)) return say(line, "error", t("settings.desc_duplicate"));
 
-	settings_say(line, "busy", "⏳");
+	say(line, "busy", "⏳");
 	known.sent = {name: name, type: type};
 	// a label of type "undefined" (0) can be renamed, not given that type back: the API takes only observation or sensation
 	const change = type == 0 ? {name: name} : {name: name, type: type_from_int[type]};
 	settings_api("POST", moncycle_config.api_url("/description/" + encodeURIComponent(id)), change).then(function () {
-		if (edit == settings_desc_last_edit) settings_say(line, "ok", t("settings.saved"), true);
+		if (edit == settings_desc_last_edit) say(line, "ok", t("settings.saved"), true);
 		// what the page holds of the keyword follows what was saved (the duplicate check, the emoji)
 		known.name = name;
 		known.type = type;
@@ -154,36 +150,36 @@ export function settings_desc_save(row) {
 	}, function (failure) {
 		console.error(failure);
 		if (edit == settings_desc_last_edit) {
-			settings_say(line, "error", settings_error(failure, t_map("settings.desc_errors")));
+			say(line, "error", settings_error(failure, t_map("settings.desc_errors")));
 			// refused or lost: the next key sends it again
 			known.sent = null;
 		}
 	});
 }
 
-export function settings_desc_delete(row) {
+function settings_desc_delete(row) {
 	const id = settings_desc_ids.get(row);
 	const known = settings_desc_find(id);
-	if (known.use_count > 1 && !confirm(settings_text.desc_confirm_delete_many(known.name, known.use_count))) return;
-	if (known.use_count == 1 && !confirm(settings_text.desc_confirm_delete_one(known.name))) return;
-	settings_say(row.querySelector(".form_msg"), "busy", "⏳");
+	if (known.use_count > 1 && !confirm(t("settings.desc_confirm_delete_many", {name: known.name, count: known.use_count}))) return;
+	if (known.use_count == 1 && !confirm(t("settings.desc_confirm_delete_one", {name: known.name}))) return;
+	say(row.querySelector(".form_msg"), "busy", "⏳");
 	settings_api("DELETE", moncycle_config.api_url("/description/" + encodeURIComponent(id))).then(function () {
 		settings_descriptions = settings_descriptions.filter(function (other) { return other.id !== id; });
 		row.remove();
 		settings_desc_unknown_update();
 		// the row is gone: the line of the list says it
-		settings_say(by_id("desc_msg"), "ok", t("settings.desc_deleted"), true);
+		say(by_id("desc_msg"), "ok", t("settings.desc_deleted"), true);
 		settings_sync_later();
 	}, function (failure) {
 		console.error(failure);
-		settings_say(row.querySelector(".form_msg"), "error", settings_error(failure, t_map("settings.desc_errors")));
+		say(row.querySelector(".form_msg"), "error", settings_error(failure, t_map("settings.desc_errors")));
 	});
 }
 
 // A keyword moved into the comment of its days, then deleted. All in the browser: the days come from the local copy (js/store.js),
 // brought up to date first, and go back through its queue like any write of a day. Once the server has every one of them, the keyword is
 // deleted. The server sees ordinary writes of days and one delete of a description.
-export async function settings_desc_move_to_comments(row) {
+async function settings_desc_move_to_comments(row) {
 	if (settings_desc_move_run) return;
 	const line = row.querySelector(".form_msg");
 	settings_desc_move_run = {dates: {}, done: 0, refused: [], line: line};
@@ -193,28 +189,28 @@ export async function settings_desc_move_to_comments(row) {
 	let button_after = "💬";
 	button.disabled = true;
 	button.textContent = "⏳";
-	settings_say(line, "busy", t("settings.desc_comment_syncing"));
+	say(line, "busy", t("settings.desc_comment_syncing"));
 	try {
 		// the days to change are the ones the server holds now
 		try { await moncycle_store.sync(); }
 		catch (e) {
-			settings_say(line, "error", t("settings.desc_comment_sync_failed"));
+			say(line, "error", t("settings.desc_comment_sync_failed"));
 			return;
 		}
-		settings_say(line, "", "");
+		say(line, "", "");
 		const description = moncycle_store.descriptions.find(function (known) { return known.id === id; });
 		if (!description) return alert(t("settings.desc_comment_gone"));
 		// the name that will be written is the one saved, which must be the one the user sees
 		if (description.name !== settings_desc_row_name(row)) return alert(t("settings.desc_comment_unsaved"));
 		const plan = moncycle_store.plan_description_to_comments(description);
 		// all or nothing: a day that cannot take the name would lose the description with the others
-		if (plan.too_long.length) return alert(settings_text.desc_comment_too_long(description.name, plan.too_long, moncycle_store.comment_max_chars));
-		if (plan.change.length + plan.kept.length == 0) return alert(settings_text.desc_comment_nothing(description.name));
-		if (!confirm(settings_text.desc_comment_confirm(description.name, plan))) return;
+		if (plan.too_long.length) return alert(desc_comment_too_long(description.name, plan.too_long, moncycle_store.comment_max_chars));
+		if (plan.change.length + plan.kept.length == 0) return alert(t("settings.desc_comment_nothing", {name: description.name}));
+		if (!confirm(desc_comment_confirm(description.name, plan))) return;
 
 		if (plan.change.length) {
 			plan.change.forEach(function (one) { run.dates[one.date] = true; });
-			settings_say(line, "busy", settings_text.desc_comment_progress(0, plan.change.length));
+			say(line, "busy", t("settings.desc_comment_progress", {done: 0, total: plan.change.length}));
 			moncycle_store.queue_comments(plan.change, new Date().toISOString().replace(/\.\d+Z$/, "Z"));
 			try { await moncycle_store.flush(); }
 			catch (e) { /* what the server could not take stays in the queue, and is sent again */ }
@@ -224,17 +220,17 @@ export async function settings_desc_move_to_comments(row) {
 			const to_check = plan.change.filter(function (one) { return moncycle_store.conflicts[one.date]; }).length;
 			const refused = run.refused.length;
 			if (waiting || to_check || refused) {
-				settings_say(line, "error", waiting ? t("settings.desc_comment_offline") : to_check ? t("settings.desc_comment_conflicts") : settings_text.desc_comment_refused(plan.change.length - refused, refused));
+				say(line, "error", waiting ? t("settings.desc_comment_offline") : to_check ? t("settings.desc_comment_conflicts") : desc_comment_refused(plan.change.length - refused, refused));
 				button_after = "⚠️";
 				return;
 			}
 		}
 
-		settings_say(line, "busy", t("settings.desc_comment_deleting"));
+		say(line, "busy", t("settings.desc_comment_deleting"));
 		try { await moncycle_store.request("DELETE", moncycle_config.api_url("/description/" + encodeURIComponent(id))); }
-		catch (jqXHR) {
-			console.error(jqXHR);
-			settings_say(line, "error", t("settings.desc_comment_delete_failed"));
+		catch (rejection) {
+			console.error(rejection);
+			say(line, "error", t("settings.desc_comment_delete_failed"));
 			button_after = "⚠️";
 			return;
 		}
@@ -244,8 +240,8 @@ export async function settings_desc_move_to_comments(row) {
 		settings_descriptions = settings_descriptions.filter(function (other) { return other.id !== id; });
 		settings_desc_unknown_update();
 		// the row is a message now: what it said is in the comments
-		settings_desc_row_moved(row, settings_text.desc_comment_moved(description.name, plan));
-		settings_say(by_id("desc_msg"), "ok", t("settings.desc_comment_done"), true);
+		settings_desc_row_moved(row, desc_comment_moved(description.name, plan));
+		say(by_id("desc_msg"), "ok", t("settings.desc_comment_done"), true);
 	}
 	finally {
 		settings_desc_move_run = null;
@@ -265,7 +261,7 @@ function settings_desc_row_moved(row, message) {
 
 // A keyword merged into another: its days take the other (written through the queue of js/store.js like any day), then it is deleted.
 // Same course as the move into the comments; the server sees ordinary writes of days and one delete.
-export async function settings_desc_merge(row, target_id) {
+async function settings_desc_merge(row, target_id) {
 	if (settings_desc_move_run) return;
 	const line = row.querySelector(".form_msg");
 	settings_desc_move_run = {dates: {}, done: 0, refused: [], line: line};
@@ -273,24 +269,24 @@ export async function settings_desc_merge(row, target_id) {
 	const id = settings_desc_ids.get(row);
 	const select = row.querySelector(".desc_merge");
 	select.disabled = true;
-	settings_say(line, "busy", t("settings.desc_comment_syncing"));
+	say(line, "busy", t("settings.desc_comment_syncing"));
 	try {
 		try { await moncycle_store.sync(); }
 		catch (e) {
-			settings_say(line, "error", t("settings.desc_comment_sync_failed"));
+			say(line, "error", t("settings.desc_comment_sync_failed"));
 			return;
 		}
-		settings_say(line, "", "");
+		say(line, "", "");
 		const source = moncycle_store.descriptions.find(function (known) { return known.id === id; });
 		const target = moncycle_store.descriptions.find(function (known) { return known.id === target_id; });
 		if (!source || !target) return alert(t("settings.desc_merge_gone"));
 		if (source.name !== settings_desc_row_name(row)) return alert(t("settings.desc_comment_unsaved"));
 		const change = moncycle_store.plan_description_merge(source, target);
-		if (!confirm(settings_text.desc_merge_confirm(source.name, target.name, change.length))) return;
+		if (!confirm(desc_merge_confirm(source.name, target.name, change.length))) return;
 
 		if (change.length) {
 			change.forEach(function (one) { run.dates[one.date] = true; });
-			settings_say(line, "busy", settings_text.desc_comment_progress(0, change.length));
+			say(line, "busy", t("settings.desc_comment_progress", {done: 0, total: change.length}));
 			moncycle_store.queue_merge(change, new Date().toISOString().replace(/\.\d+Z$/, "Z"));
 			try { await moncycle_store.flush(); }
 			catch (e) { /* what the server could not take stays in the queue, and is sent again */ }
@@ -299,24 +295,24 @@ export async function settings_desc_merge(row, target_id) {
 			const to_check = change.filter(function (one) { return moncycle_store.conflicts[one.date]; }).length;
 			const refused = run.refused.length;
 			if (waiting || to_check || refused) {
-				settings_say(line, "error", waiting ? t("settings.desc_comment_offline") : to_check ? t("settings.desc_comment_conflicts") : settings_text.desc_comment_refused(change.length - refused, refused));
+				say(line, "error", waiting ? t("settings.desc_comment_offline") : to_check ? t("settings.desc_comment_conflicts") : desc_comment_refused(change.length - refused, refused));
 				return;
 			}
 		}
 
-		settings_say(line, "busy", t("settings.desc_comment_deleting"));
+		say(line, "busy", t("settings.desc_comment_deleting"));
 		try { await moncycle_store.request("DELETE", moncycle_config.api_url("/description/" + encodeURIComponent(id))); }
-		catch (jqXHR) {
-			console.error(jqXHR);
-			settings_say(line, "error", t("settings.desc_comment_delete_failed"));
+		catch (rejection) {
+			console.error(rejection);
+			say(line, "error", t("settings.desc_comment_delete_failed"));
 			return;
 		}
 		try { await moncycle_store.sync(); }
 		catch (e) { /* at the next sync */ }
 		settings_descriptions = settings_descriptions.filter(function (other) { return other.id !== id; });
 		settings_desc_unknown_update();
-		settings_desc_row_moved(row, settings_text.desc_merge_done(source.name, target.name, change.length));
-		settings_say(by_id("desc_msg"), "ok", t("settings.saved"), true);
+		settings_desc_row_moved(row, t("settings.desc_merge_done", {name: source.name, target: target.name, days: t("settings.n_days", {count: change.length})}));
+		say(by_id("desc_msg"), "ok", t("settings.saved"), true);
 		// the counts of the other rows are stale: the list is read again
 		settings_descriptions_load();
 	}
@@ -362,7 +358,7 @@ export function settings_setup_descriptions() {
 			const run = settings_desc_move_run;
 			if (!run || !run.dates[detail.date]) return;
 			run.done += 1;
-			settings_say(run.line, "busy", settings_text.desc_comment_progress(run.done, Object.keys(run.dates).length));
+			say(run.line, "busy", t("settings.desc_comment_progress", {done: run.done, total: Object.keys(run.dates).length}));
 		}),
 		moncycle_store.on("failed", function (detail) {
 			if (settings_desc_move_run && settings_desc_move_run.dates[detail.date]) settings_desc_move_run.refused.push(detail.date);
@@ -373,8 +369,8 @@ export function settings_setup_descriptions() {
 	const form = by_id("f_new_description");
 	form.addEventListener("submit", function (event) {
 		event.preventDefault();
-		const name = settings_read(form, "name");
-		const type = parseInt(settings_read(form, "type"));
+		const name = field(form, "name");
+		const type = parseInt(field(form, "type"));
 		if (settings_desc_exists(name, type)) return settings_form_say(form, "error", t("settings.desc_duplicate"));
 		settings_form_say(form, "busy", "⏳");
 		settings_api("POST", moncycle_config.api_url("/description"), {name: name, type: type_from_int[type]}).then(function () {
@@ -387,4 +383,29 @@ export function settings_setup_descriptions() {
 			settings_form_say(form, "error", settings_error(failure, t_map("settings.desc_errors")));
 		});
 	});
+}
+
+function desc_merge_confirm(name, target, count) {
+	const body = count ? t("settings.desc_merge_confirm_days", {name: name, target: target, count: count}) : t("settings.desc_merge_confirm_none", {name: name});
+	return t("settings.desc_merge_confirm", {name: name, target: target, body: body});
+}
+// refused before anything is written: the description would be deleted, and these days would lose it
+function desc_comment_too_long(name, dates, max) {
+	const n = dates.length;
+	const shown = dates.slice(0, 5).map(settings_local_date).join(", ") + (n > 5 ? t("settings.desc_comment_too_long_more") : "");
+	return t("settings.desc_comment_too_long", {name: name, max: max, shown: shown, who: t("settings.desc_comment_too_long_who", {count: n}), which: t("settings.desc_comment_too_long_which", {count: n})});
+}
+// asked before the move: it cannot be taken back
+function desc_comment_confirm(name, plan) {
+	const n = plan.change.length, kept = plan.kept.length;
+	if (n == 0) return t("settings.desc_comment_confirm_only", {name: name, days: t("settings.n_days", {count: kept})});
+	const text = t("settings.desc_comment_confirm_move", {name: name, days: t("settings.n_days", {count: n}), each: t("settings.desc_comment_confirm_each", {count: n})});
+	return kept > 0 ? text + "\n\n" + t("settings.desc_comment_confirm_kept", {name: name, count: kept}) : text;
+}
+function desc_comment_moved(name, plan) {
+	if (plan.change.length == 0) return t("settings.desc_comment_moved_already", {name: name, days: t("settings.n_days", {count: plan.kept.length})});
+	return t("settings.desc_comment_moved", {name: name, days: t("settings.n_days", {count: plan.change.length})});
+}
+function desc_comment_refused(done, refused) {
+	return t("settings.desc_comment_refused", {modified: t("settings.n_days_modified", {count: done}), refused: t("settings.n_refused", {count: refused}), those: t("settings.desc_comment_refused_those", {count: refused})});
 }

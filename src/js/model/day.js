@@ -26,8 +26,8 @@ export const codified_fields = [...codified_code_fields, "codifiedBleedingBrown"
 // the content a Day holds, as opposed to where it stands in its cycle, when it was written and which version of it this is
 export const day_meta = ["date", "cycleStartDate", "cycleDay", "lastWriteClientUtc", "lastWriteDb", "revision"];
 
-export const arrow_from_api = {"Up":"↑","Down":"↓","Right":"→"};
-export const arrow_to_api = {"↑":"Up","↓":"Down","→":"Right"};
+const arrow_from_api = {"Up":"↑","Down":"↓","Right":"→"};
+const arrow_to_api = {"↑":"Up","↓":"Down","→":"Right"};
 
 export function stamp_from_api(d) {
 	const code = {"Red":"R","Green":"G","Yellow":"Y"}[d.stampColor] || "";

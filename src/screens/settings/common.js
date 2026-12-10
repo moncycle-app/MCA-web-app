@@ -20,11 +20,6 @@ import { moncycle_store } from "../../js/model/store.js";
 import * as dates from "../../js/model/dates.js";
 import { date_compact } from "../../js/model/format.js";
 import { t, t_map, clock } from "../../js/core/i18n.js";
-import { settings_text } from "./text.js";
-
-/* ===========================================================================
-** 2. SMALL HELPERS
-** ======================================================================== */
 
 // The API takes and gives JSON: this is the one place a request is made. `body` is sent as JSON when there is one. Resolves with the parsed
 // answer. A session that is over (401 `unauthorized`), whichever request it was, goes back to the sign-in page. (A 401 with another code is
@@ -38,19 +33,9 @@ export function settings_api(method, url, body) {
 	});
 }
 
-// The value of a field of a form by its name (the checked one of a group of radios).
-export function settings_read(form, name) {
-	const field = form.querySelector(`[name="${name}"]:not([type=radio]), [name="${name}"][type=radio]:checked`);
-	return field ? field.value : undefined;
-}
-
-export function settings_is_checked(form, name) {
-	return form.querySelector(`[name="${name}"]:checked`) !== null;
-}
-
 // A session that is over (401) goes back to the sign-in page. Only for what the page loads by itself: a 401 `invalid_password` on a form
 // is a wrong password, not the end of the session.
-export function settings_leave_if_signed_out(failure) {
+function settings_leave_if_signed_out(failure) {
 	if (failure.status == 401) {
 		moncycle_store.clear_storage();
 		restart("/auth");
@@ -64,7 +49,7 @@ export function settings_error(failure, own_map = {}) {
 	const known = moncycle_store.error_pick(failure, own_map) || moncycle_store.error_pick(failure, t_map("settings.common_errors"));
 	if (known) return known.replace(/\.$/, "");
 	if (failure.status === 0) return t("settings.error_network");
-	if (!(failure.responseJSON || {}).error) return settings_text.error_server(failure.status);
+	if (!(failure.responseJSON || {}).error) return t("settings.error_server", {status: failure.status});
 	return moncycle_store.error_text(failure).replace(/\.$/, "");
 }
 
@@ -73,15 +58,9 @@ export function settings_account_error(failure) {
 	return settings_error(failure, t_map("settings.account_errors"));
 }
 
-// Every answer of the page -- a refusal, a success, "in progress" -- goes in a line of class form_msg, next to what it is about: under a
-// form's button, under a control that saves by itself, in a keyword's row. kind: "busy", "ok" (green), "error" (red, with its ❌); "" empties
-// the line. The message is text: the server's words can quote what the user typed (duplicate_name echoes the label), and are never read as
-// HTML. A success of a control that saves by itself is not left there for good: it goes after a moment (`fades`).
-export const settings_say = say;
-
 // The line of a form.
 export function settings_form_say(form, kind, message) {
-	settings_say([...form.querySelectorAll(".form_msg")].pop(), kind, message);
+	say([...form.querySelectorAll(".form_msg")].pop(), kind, message);
 }
 
 // Something changed on the server that the local copy (js/store.js) shows: the copy is brought up to date once the changes stop coming

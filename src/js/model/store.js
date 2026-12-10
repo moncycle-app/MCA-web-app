@@ -19,43 +19,13 @@ import { show_notice } from "../core/compat_notice.js";
 import { t } from "../core/i18n.js";
 import { send } from "../core/api.js";
 import { device } from "../core/device.js";
-import { blank_day, is_blank, day_from_body, day_meta, codified_fields, same_day } from "./day.js";
+import { blank_day, is_blank, day_from_body, day_meta, same_day } from "./day.js";
 import { clean_label } from "./text.js";
-import { fc_note_from_packed } from "./fc_notation.js";
-import { day_number, cycle_of, set_member, place_days, account_setting, SETTING_DEFAULTS, starts_of, cycle_at, type_at, same_cycle, cycle_patch, stored_cycle_text, cycle_finished, CYCLE_CONTENT, start_bounds, within_start_bounds } from "./cycles.js";
+import { cycle_of, set_member, place_days, account_setting, SETTING_DEFAULTS, starts_of, type_at, same_cycle, cycle_patch, stored_cycle_text, cycle_finished, CYCLE_CONTENT, start_bounds, within_start_bounds } from "./cycles.js";
 import { now as date_now, str as date_str } from "./dates.js";
 
-
-/* ===========================================================================
-** THE LOCAL COPY OF THE ACCOUNT
-**
-** What a page draws comes from localStorage, and localStorage follows the server:
-**
-**  - it holds what the API says, in the API's own JSON (the Day, Description and Account objects of
-**    api/moncycle_app_open_api.yaml), one key per thing: data_day_YYYY-MM-DD, data_descriptions,
-**    data_account (GET /api/v3/account, with the lists of cycles and pauses that GET /api/v3/timeline_sync
-**    brings, and the news address that GET /api/v3/server_info gives: the page draws from this one object);
-**  - a change of a day is applied to the copy first, then sent. Until the server has taken it, it
-**    waits in a queue (data_pending, in localStorage too, so closing the page loses nothing) and the
-**    page is told whenever it could not be sent. A description made here waits the same way
-**    (data_pending_descriptions) and is shown with the others meanwhile;
-**  - every day of the copy keeps its `revision` (data_revisions for a cleared day, which the copy does not keep): a change
-**    remembers the revision it was based on and is sent with `If-Match`. A day someone else changed meanwhile is answered
-**    412: the change goes from the queue to the list of conflicts (data_conflicts), which the user settles day by day
-**    (keep_mine, keep_server); the copy shows the user's version until then;
-**  - the cycles are objects of their own (data_cycles: `cycles` of GET /api/v3/timeline_sync, whole, newest first, with the changes of this
-**    device). A change of a cycle (POST /api/v3/cycle, POST and DELETE /api/v3/cycle/{id}) is applied to the copy and queued like a day
-**    (data_pending_cycles, sent before the days, with If-Match); a cycle someone else changed meanwhile is a conflict too
-**    (data_cycle_conflicts). The account's list of first days (allCyclesFirstDay) is the startDate of these cycles;
-**  - GET /api/v3/timeline_sync brings what was changed elsewhere, and the cursor it gives is kept
-**    (data_last_sync); GET /api/v3/account is read before it (its ETag is kept, data_account_etag: an account
-**    that did not change costs a 304);
-**  - on a public device (js/core/device.js) the copy is in memory only: nothing is written in the browser;
-**  - when the session ends, all of localStorage goes. When the app is updated (`moncycle_store.schema` or the
-**    appVersion of GET /api/v3/server_info changes), the copy goes and is downloaded again; the unsent changes stay.
-**
-** This file holds no text for the user and draws nothing: a page listens to the events (see on()).
-** ======================================================================== */
+// The local copy of the account (localStorage, in the API's own JSON) and its sync with the server: see
+// ../MCA-backend-and-API/docs/sync.md. It holds no text and draws nothing: the pages listen to its events (on()).
 export const moncycle_store = {
 
 	// Bump it when what is kept in localStorage changes shape: the copy of the versions before is dropped.
@@ -76,13 +46,13 @@ export const moncycle_store = {
 	news_url : null,    // newsUrl of GET /api/v3/server_info
 	last_sync : null,   // the syncTimestamp of the last merged answer
 	pending : {},       // date -> {op: "put", body: the POST /api/v3/day/{date} body} | {op: "delete", lastWriteClientUtc}, and `base`: the
-	                    // revision the change was based on, sent as If-Match (none in an entry queued by a version of the app before revisions)
+	                    // revision the change was based on, sent as If-Match
 	conflicts : {},     // date -> {date, local: the change as it was queued (no base), server: the Day of the 412 (details.current)}
 	revisions : {},     // date -> revision of a day the server keeps empty (a cleared day is not in `days`)
 	pending_descriptions : [],  // [{name, type: "observation" | "sensation", lastWriteClientUtc}]: made here, not yet created by the server
 	stale : [],         // dates of days whose copy is wrong (a write of them was refused): to download again
 	cycles : [],        // [Cycle] newest first: the server's, with the changes of this device (one made here has a local id until the server makes it)
-	pending_cycles : [],    // [CycleChange] the writes of cycles not yet sent, in the order made, one per cycle (see types.js)
+	pending_cycles : [],    // [CycleChange] the writes of cycles not yet sent, in the order made, one per cycle
 	cycle_conflicts : {},   // id -> {id, local: the cycle of this device (null: deleted here), server: the Cycle of the 412 (details.current)}
 
 	// short-lived state
@@ -119,21 +89,16 @@ export const moncycle_store = {
 	retry_delays : [5000, 15000, 60000, 300000],
 	// how many writes of days are sent at once
 	flush_concurrency : 3,
-	// the content a Day holds, as opposed to where it stands in its cycle and when it was written
-	day_meta : day_meta,
-	codified_fields : codified_fields,
 
-	/* -----------------------------------------------------------------------
-	** EVENTS
-	**   status  {syncing, pending, conflicts, error}   the state to show: syncing, waiting changes, days to check, the last failure
-	**   changed {days, descriptions, account, cycles, source}   the copy was changed ("sync": by an answer of the
-	**           server, "server": by the answer to one of our writes, "local": by a write of the user); `cycles`: the list of cycles changed
-	**   sent    {date}                      the server has taken the write of that day
-	**   failed  {date, message, issues, code, cycle}   the server refused a write of a day for good: the change is dropped (`cycle`: the
-	**           cycle of a 409 cycle_has_content, a day that starts a cycle with a comment)
-	**   cycle_failed {id, code, message, details}   the server refused a write of a cycle for good: the change is dropped, the cycles read again
-	**   conflicts {count, dates, cycles}    the days and cycles to check changed (dates, cycles: the ones that changed)
-	** ====================================================================== */
+	// EVENTS
+	//   status  {syncing, pending, conflicts, error}   the state to show: syncing, waiting changes, days to check, the last failure
+	//   changed {days, descriptions, account, cycles, source}   the copy was changed ("sync": by an answer of the
+	//           server, "server": by the answer to one of our writes, "local": by a write of the user); `cycles`: the list of cycles changed
+	//   sent    {date}                      the server has taken the write of that day
+	//   failed  {date, message, issues, code, cycle}   the server refused a write of a day for good: the change is dropped (`cycle`: the
+	//           cycle of a 409 cycle_has_content, a day that starts a cycle with a comment)
+	//   cycle_failed {id, code, message, details}   the server refused a write of a cycle for good: the change is dropped, the cycles read again
+	//   conflicts {count, dates, cycles}    the days and cycles to check changed (dates, cycles: the ones that changed)
 	// returns the function that stops listening
 	on : function (name, fn) {
 		(moncycle_store.listeners[name] = moncycle_store.listeners[name] || []).push(fn);
@@ -164,9 +129,7 @@ export const moncycle_store = {
 		moncycle_store.emit_status();
 	},
 
-	/* -----------------------------------------------------------------------
-	** LOCALSTORAGE
-	** ====================================================================== */
+	// LOCALSTORAGE
 	read : function (key) {
 		try {
 			let raw = device.storage.getItem(key);
@@ -201,31 +164,16 @@ export const moncycle_store = {
 	// Forgets the copy. The queues of unsent changes and the conflicts stay when asked: an update of the app is no
 	// reason to lose what the user did offline.
 	wipe_data : function (keep_pending) {
-		let queue = keep_pending ? moncycle_store.read(moncycle_store.keys.pending) : null;
-		let queue_descriptions = keep_pending ? moncycle_store.read(moncycle_store.keys.pending_descriptions) : null;
-		let conflicts = keep_pending ? moncycle_store.read(moncycle_store.keys.conflicts) : null;
-		let queue_cycles = keep_pending ? moncycle_store.read(moncycle_store.keys.pending_cycles) : null;
-		let cycle_conflicts = keep_pending ? moncycle_store.read(moncycle_store.keys.cycle_conflicts) : null;
+		const kept = ["pending", "pending_descriptions", "conflicts", "pending_cycles", "cycle_conflicts"];
+		const saved = keep_pending ? kept.map(function (name) { return moncycle_store.read(moncycle_store.keys[name]); }) : [];
 		moncycle_store.data_keys().forEach(function (key) { device.storage.removeItem(key); });
-		moncycle_store.days = {};
-		moncycle_store.descriptions = [];
-		moncycle_store.account = null;
-		moncycle_store.account_etag = null;
-		moncycle_store.news_url = null;
-		moncycle_store.last_sync = null;
-		moncycle_store.pending = queue || {};
-		moncycle_store.pending_descriptions = queue_descriptions || [];
-		moncycle_store.conflicts = conflicts || {};
-		moncycle_store.revisions = {};
-		moncycle_store.stale = [];
-		moncycle_store.cycles = [];
-		moncycle_store.pending_cycles = queue_cycles || [];
-		moncycle_store.cycle_conflicts = cycle_conflicts || {};
-		if (queue) moncycle_store.write(moncycle_store.keys.pending, queue);
-		if (queue_cycles) moncycle_store.write(moncycle_store.keys.pending_cycles, queue_cycles);
-		if (cycle_conflicts) moncycle_store.write(moncycle_store.keys.cycle_conflicts, cycle_conflicts);
-		if (queue_descriptions) moncycle_store.write(moncycle_store.keys.pending_descriptions, queue_descriptions);
-		if (conflicts) moncycle_store.write(moncycle_store.keys.conflicts, conflicts);
+		Object.assign(moncycle_store, {days : {}, descriptions : [], account : null, account_etag : null, news_url : null, last_sync : null, pending : {},
+			pending_descriptions : [], conflicts : {}, revisions : {}, stale : [], cycles : [], pending_cycles : [], cycle_conflicts : {}});
+		kept.forEach(function (name, i) {
+			if (!saved[i]) return;
+			moncycle_store[name] = saved[i];
+			moncycle_store.write(moncycle_store.keys[name], saved[i]);
+		});
 	},
 	// After a wipe that kept them: the days of the queue and of the conflicts are the user's latest, the copy shows them (a sync does
 	// not bring them back: it leaves alone a day that waits).
@@ -269,27 +217,19 @@ export const moncycle_store = {
 	},
 	// 401 "unauthorized" is a session that is over. Another 401 is an answer of an endpoint to a
 	// wrong password or code (POST /api/v3/account with a password, POST /api/v3/account/deletion): the session is fine.
-	is_unauthorized : function (jqXHR) {
-		if (jqXHR.status != 401) return false;
-		let code = ((jqXHR.responseJSON || {}).error || {}).code;
+	is_unauthorized : function (rejection) {
+		if (rejection.status != 401) return false;
+		let code = ((rejection.responseJSON || {}).error || {}).code;
 		return code === undefined || code === "unauthorized";
 	},
 
-	/* -----------------------------------------------------------------------
-	** START: read the copy
-	** ====================================================================== */
+	// START: read the copy
 	init : function () {
 		moncycle_store.legacy_keys.forEach(function (key) { device.storage.removeItem(key); });
 
 		let stamp = device.storage.getItem(moncycle_store.keys.version);
 		if (stamp === null || stamp.split("/")[0] != String(moncycle_store.schema)) {
-			// What the user did offline can still be sent: the queue of schema 8 only differs by the FertilityCare note, the one of
-			// schema 9 by the revision its entries were based on (none: they are sent without If-Match, as that version did), the one of
-			// schema 10 not at all (schema 11 adds the cycles), the one of schema 11 by the title of a cycle, which the API no longer has.
-			let before = stamp === null ? null : stamp.split("/")[0];
-			moncycle_store.wipe_data(before === "8" || before === "9" || before === "10" || before === "11");
-			if (before === "8") moncycle_store.split_queued_notes();
-			if (before === "11") moncycle_store.drop_cycle_titles();
+			moncycle_store.wipe_data(false);
 			stamp = null;
 		}
 
@@ -299,19 +239,10 @@ export const moncycle_store = {
 			let day = moncycle_store.read(key);
 			if (day && day.date) moncycle_store.days[day.date] = day;
 		});
-		moncycle_store.descriptions = moncycle_store.read(moncycle_store.keys.descriptions) || [];
-		moncycle_store.account = moncycle_store.read(moncycle_store.keys.account);
-		moncycle_store.account_etag = moncycle_store.read(moncycle_store.keys.account_etag);
+		const empty = {descriptions : [], account : null, account_etag : null, last_sync : null, pending : {}, pending_descriptions : [], conflicts : {},
+			revisions : {}, stale : [], cycles : [], pending_cycles : [], cycle_conflicts : {}};
+		Object.keys(empty).forEach(function (name) { moncycle_store[name] = moncycle_store.read(moncycle_store.keys[name]) ?? empty[name]; });
 		moncycle_store.news_url = moncycle_store.account ? moncycle_store.account.newsUrl || null : null;
-		moncycle_store.last_sync = moncycle_store.read(moncycle_store.keys.last_sync);
-		moncycle_store.pending = moncycle_store.read(moncycle_store.keys.pending) || {};
-		moncycle_store.pending_descriptions = moncycle_store.read(moncycle_store.keys.pending_descriptions) || [];
-		moncycle_store.conflicts = moncycle_store.read(moncycle_store.keys.conflicts) || {};
-		moncycle_store.revisions = moncycle_store.read(moncycle_store.keys.revisions) || {};
-		moncycle_store.stale = moncycle_store.read(moncycle_store.keys.stale) || [];
-		moncycle_store.cycles = moncycle_store.read(moncycle_store.keys.cycles) || [];
-		moncycle_store.pending_cycles = moncycle_store.read(moncycle_store.keys.pending_cycles) || [];
-		moncycle_store.cycle_conflicts = moncycle_store.read(moncycle_store.keys.cycle_conflicts) || {};
 		// a copy without a cursor, or without the account, is not one to trust
 		if (!moncycle_store.account || !moncycle_store.last_sync) {
 			moncycle_store.wipe_data(true);
@@ -331,37 +262,6 @@ export const moncycle_store = {
 			event.preventDefault();
 			event.returnValue = "";
 		});
-	},
-
-	// The changes of cycles of schema 11 without the title of a cycle (gone from the API, which refuses an unknown field), in the queue and
-	// in the cycles to check.
-	drop_cycle_titles : function () {
-		let untitled = function (cycle) {
-			if (cycle && typeof cycle === "object") delete cycle.title;
-			return cycle;
-		};
-		moncycle_store.pending_cycles.forEach(function (entry) {
-			untitled(entry);
-			untitled(entry.fields);
-		});
-		// a change of the title alone changes nothing any more
-		moncycle_store.pending_cycles = moncycle_store.pending_cycles.filter(function (entry) {
-			return entry.op != "update" || Object.keys(entry.fields || {}).length > 0;
-		});
-		moncycle_store.write(moncycle_store.keys.pending_cycles, moncycle_store.pending_cycles);
-		Object.values(moncycle_store.cycle_conflicts).forEach(function (conflict) {
-			untitled(conflict.local);
-			untitled(conflict.server);
-		});
-		moncycle_store.write(moncycle_store.keys.cycle_conflicts, moncycle_store.cycle_conflicts);
-	},
-
-	// The days of the queue in the shape of the API: a day written by schema 8 has its FertilityCare note packed.
-	split_queued_notes : function () {
-		Object.values(moncycle_store.pending).forEach(function (entry) {
-			if (entry.op == "put") Object.assign(entry.body, fc_note_from_packed(entry.body));
-		});
-		moncycle_store.write(moncycle_store.keys.pending, moncycle_store.pending);
 	},
 
 	// A page that comes back into view: sync, unless it just did.
@@ -386,9 +286,7 @@ export const moncycle_store = {
 		}, interval * spread);
 	},
 
-	/* -----------------------------------------------------------------------
-	** THE API
-	** ====================================================================== */
+	// THE API
 	// A 401 `unauthorized` from any call of the store ends the session.
 	request : function (method, url, body, headers) {
 		return moncycle_store.request_answer(method, url, body, headers).then(function (answer) { return answer.json; });
@@ -402,45 +300,45 @@ export const moncycle_store = {
 	},
 	// A failure that a later try can mend: no answer, a server in trouble, or an answer that is not the
 	// API's. Only a refusal of the request itself (4xx) is final. Sending a day twice is harmless.
-	is_transient : function (jqXHR) {
-		return !(jqXHR.status >= 400 && jqXHR.status < 500 && jqXHR.status != 408 && jqXHR.status != 429);
+	is_transient : function (rejection) {
+		return !(rejection.status >= 400 && rejection.status < 500 && rejection.status != 408 && rejection.status != 429);
 	},
-	error_of : function (jqXHR) {
-		let error = (jqXHR.responseJSON || {}).error || {};
+	error_of : function (rejection) {
+		let error = (rejection.responseJSON || {}).error || {};
 		return {
-			kind : jqXHR.status === 0 ? "network" : (moncycle_store.is_transient(jqXHR) ? "server" : "rejected"),
+			kind : rejection.status === 0 ? "network" : (moncycle_store.is_transient(rejection) ? "server" : "rejected"),
 			code : error.code || null,
-			message : error.message || jqXHR.statusText || "",
+			message : error.message || rejection.statusText || "",
 			issues : (error.details || {}).issues || [],
 			details : error.details || {},
 		};
 	},
 	// A validation_failed lists what is wrong, field by field: {field, code, message}. The words are the server's (English).
-	issues_of : function (jqXHR) {
-		return (((jqXHR.responseJSON || {}).error || {}).details || {}).issues || [];
+	issues_of : function (rejection) {
+		return (((rejection.responseJSON || {}).error || {}).details || {}).issues || [];
 	},
 	// What to tell the user of a failure when the page has no words of its own: every problem of a validation_failed, else the error's message.
-	error_text : function (jqXHR) {
-		let issues = moncycle_store.issues_of(jqXHR);
-		let error = (jqXHR.responseJSON || {}).error || {};
+	error_text : function (rejection) {
+		let issues = moncycle_store.issues_of(rejection);
+		let error = (rejection.responseJSON || {}).error || {};
 		if (error.code === "validation_failed" && issues.length) return issues.map(function (issue) { return issue.message; }).join(" ");
 		return error.message || t("common.error_unknown");
 	},
 	// The text, in the language of the interface, that a page keeps for a failure of the API. A validation_failed is described by its first issue: the first of
 	// map["field:code"], map["code"], map["field"] that exists (the code of the issue is specific: invalid_email,
 	// password_too_short...), then map[error code]; undefined when the page has no words for it.
-	error_pick : function (jqXHR, map) {
-		let error = (jqXHR.responseJSON || {}).error || {};
-		let issue = error.code === "validation_failed" ? (moncycle_store.issues_of(jqXHR)[0] || {}) : {};
+	error_pick : function (rejection, map) {
+		let error = (rejection.responseJSON || {}).error || {};
+		let issue = error.code === "validation_failed" ? (moncycle_store.issues_of(rejection)[0] || {}) : {};
 		let keys = issue.code ? [issue.field + ":" + issue.code, issue.code, issue.field] : [];
 		keys.push(error.code);
 		for (let i = 0; i < keys.length; i++) if (keys[i] !== undefined && map[keys[i]] !== undefined) return map[keys[i]];
 		return undefined;
 	},
 	// The code a failure is known by: the code of the first issue of a validation_failed, else the error's own code.
-	error_code : function (jqXHR) {
-		let error = (jqXHR.responseJSON || {}).error || {};
-		let issue = error.code === "validation_failed" ? (moncycle_store.issues_of(jqXHR)[0] || {}) : {};
+	error_code : function (rejection) {
+		let error = (rejection.responseJSON || {}).error || {};
+		let issue = error.code === "validation_failed" ? (moncycle_store.issues_of(rejection)[0] || {}) : {};
 		return issue.code || error.code;
 	},
 
@@ -466,15 +364,10 @@ export const moncycle_store = {
 		setTimeout(function () { URL.revokeObjectURL(link.href); }, 10000);
 	},
 
-	/* -----------------------------------------------------------------------
-	** A DAY IN THE COPY
-	** ====================================================================== */
-	// the empty day the API answers for a date that holds nothing
-	blank_day : blank_day,
-	is_blank : is_blank,
+	// A DAY IN THE COPY
 	// the day of a date, an empty one when it holds nothing; with its place in its cycle
 	get_day : function (date) {
-		return moncycle_store.days[date] || Object.assign(moncycle_store.blank_day(date), moncycle_store.cycle_of(date), {revision : moncycle_store.revision_of(date)});
+		return moncycle_store.days[date] || Object.assign(blank_day(date), moncycle_store.cycle_of(date), {revision : moncycle_store.revision_of(date)});
 	},
 	// The revision of a day as the copy knows it: 0 for a date the server has no row of (as far as the copy can tell).
 	revision_of : function (date) {
@@ -487,7 +380,7 @@ export const moncycle_store = {
 	set_day : function (day) {
 		let revision = Number.isInteger(day.revision) && day.revision > 0 ? day.revision : 0;
 		let kept = moncycle_store.revisions[day.date];
-		if (moncycle_store.is_blank(day)) {
+		if (is_blank(day)) {
 			delete moncycle_store.days[day.date];
 			moncycle_store.erase(moncycle_store.keys.day + day.date);
 			if (revision) moncycle_store.revisions[day.date] = revision;
@@ -504,28 +397,23 @@ export const moncycle_store = {
 	set_revision : function (date, revision) {
 		if (!Number.isInteger(revision)) return;
 		if (moncycle_store.days[date]) moncycle_store.set_day(Object.assign({}, moncycle_store.days[date], {revision : revision}));
-		else moncycle_store.set_day(Object.assign(moncycle_store.blank_day(date), {revision : revision}));
+		else moncycle_store.set_day(Object.assign(blank_day(date), {revision : revision}));
 		if (moncycle_store.edit_base[date] !== undefined) moncycle_store.edit_base[date] = revision;
 	},
 	// The Day a change of the queue or of a conflict would make (`revision`: the version it is written over).
 	local_day : function (change, date, revision) {
-		let day = change.op == "delete" ? moncycle_store.blank_day(date) : moncycle_store.day_from_body(Object.assign({}, change.body, {date : date}));
+		let day = change.op == "delete" ? blank_day(date) : day_from_body(Object.assign({}, change.body, {date : date}));
 		if (change.op == "delete") day.lastWriteClientUtc = change.lastWriteClientUtc || null;
 		day.revision = Number.isInteger(revision) ? revision : 0;
 		return day;
 	},
 
-	// the number of days from a cycle's first day to a date, plus one
-	day_number : day_number,
 	// where a date stands in the cycles of the copy
 	cycle_of : function (date) {
 		return cycle_of(starts_of(moncycle_store.cycles), date);
 	},
-	set_member : set_member,
 
-	/* -----------------------------------------------------------------------
-	** THE CYCLES IN THE COPY
-	** ====================================================================== */
+	// THE CYCLES IN THE COPY
 	// the cycle of an id (a number of the server, or a local id), null when the copy has none
 	cycle_by_id : function (id) {
 		return moncycle_store.cycles.find(function (cycle) { return String(cycle.id) === String(id); }) || null;
@@ -533,10 +421,6 @@ export const moncycle_store = {
 	// the cycle that starts on a date, null when none
 	cycle_starting : function (date) {
 		return moncycle_store.cycles.find(function (cycle) { return cycle.startDate === date; }) || null;
-	},
-	// the cycle a date is in, null before the first
-	cycle_at : function (date) {
-		return cycle_at(moncycle_store.cycles, date);
 	},
 	// the type a date is shown in (introduction, section 7): its cycle's, else the account's
 	type_at : function (date) {
@@ -602,7 +486,7 @@ export const moncycle_store = {
 				// (a release stays: it empties the comment that would make the server refuse the write of the day)
 				if ((moncycle_store.cycle_change(there.id) || {}).op != "release") moncycle_store.drop_cycle_change(there.id);
 			}
-			moncycle_store.set_member(moncycle_store.account.allObservationPausedDates, date, !!(day && day.observationPaused));
+			set_member(moncycle_store.account.allObservationPausedDates, date, !!(day && day.observationPaused));
 		});
 		moncycle_store.set_cycles(list);
 	},
@@ -615,7 +499,7 @@ export const moncycle_store = {
 			let first = !!moncycle_store.cycle_starting(date);
 			let day = moncycle_store.days[date];
 			if (!!(day && day.cycleFirstDay) !== first) {
-				let base = day || Object.assign(moncycle_store.blank_day(date), {revision : moncycle_store.revision_of(date)});
+				let base = day || Object.assign(blank_day(date), {revision : moncycle_store.revision_of(date)});
 				moncycle_store.set_day(Object.assign({}, base, {cycleFirstDay : first}));
 				changed.push(date);
 			}
@@ -641,13 +525,7 @@ export const moncycle_store = {
 		return moved;
 	},
 
-	// The day the server will hold once it has taken a POST /api/v3/day/{date} body, as far as the page can tell.
-	// The server's own answer replaces it as soon as there is one.
-	day_from_body : day_from_body,
-
-	/* -----------------------------------------------------------------------
-	** WRITING: the copy first, then the server
-	** ====================================================================== */
+	// WRITING: the copy first, then the server
 	// The day form opened on a date: what the user changes from now on is based on the day as it is shown, whatever a sync brings meanwhile.
 	begin_edit : function (date) {
 		moncycle_store.edit_base = {};
@@ -657,7 +535,7 @@ export const moncycle_store = {
 		moncycle_store.edit_base = {};
 	},
 	// The revision a new change of a day is based on: the one of the change already waiting (a day written twice before it is sent keeps
-	// its first base; an entry of an older version of the app has none, and so has the new one), else the one of the open day form, else the copy's.
+	// its first base), else the one of the open day form, else the copy's.
 	base_of : function (date) {
 		let waiting = moncycle_store.pending[date];
 		if (waiting) return waiting.base;
@@ -668,14 +546,14 @@ export const moncycle_store = {
 	// A POST /api/v3/day/{date} body (the full state of the day). Returns the dates whose day changed in the copy.
 	queue_day : function (body) {
 		let date = body.date;
-		let day = moncycle_store.day_from_body(body, moncycle_store.days[date]);
+		let day = day_from_body(body, moncycle_store.days[date]);
 		day.revision = moncycle_store.revision_of(date);
 		moncycle_store.set_day(day);
 		return moncycle_store.queued(date, {op : "put", body : body});
 	},
 	// DELETE /api/v3/day/{date}: the day is cleared, with its descriptions
 	queue_delete : function (date, last_write_client_utc) {
-		moncycle_store.set_day(Object.assign(moncycle_store.blank_day(date), {revision : moncycle_store.revision_of(date)}));
+		moncycle_store.set_day(Object.assign(blank_day(date), {revision : moncycle_store.revision_of(date)}));
 		return moncycle_store.queued(date, {op : "delete", lastWriteClientUtc : last_write_client_utc || null});
 	},
 	// A change of a day the user has to check (a conflict) is not sent: it becomes the version of this device in the conflict.
@@ -687,8 +565,7 @@ export const moncycle_store = {
 			moncycle_store.write(moncycle_store.keys.conflicts, moncycle_store.conflicts);
 		}
 		else {
-			let base = moncycle_store.base_of(date);
-			if (base !== undefined) entry.base = base;
+			entry.base = moncycle_store.base_of(date);
 			moncycle_store.pending[date] = entry;
 			moncycle_store.write(moncycle_store.keys.pending, moncycle_store.pending);
 		}
@@ -722,15 +599,12 @@ export const moncycle_store = {
 		moncycle_store.flush().catch(function () { });
 	},
 
-	/* -----------------------------------------------------------------------
-	** WRITING A CYCLE: the copy first, then the server (like a day)
-	**
-	** A cycle made, changed or deleted here is changed in the copy at once and queued (data_pending_cycles), one change per cycle in the
-	** order made: a create (POST /api/v3/cycle, no If-Match: the cycle has no revision yet; its answer's id replaces the local one), an update
-	** (POST /api/v3/cycle/{id}, the fields changed) or a delete (DELETE /api/v3/cycle/{id}), both with If-Match = the revision the change was
-	** based on. A make, a move or a delete marks its first day(s) in the days of the copy and of the queue (cycles_to_days). Nothing here
-	** checks what only the server knows: its refusals come back as `cycle_failed`.
-	** ====================================================================== */
+	// WRITING A CYCLE: the copy first, then the server (like a day)
+	// A cycle made, changed or deleted here is changed in the copy at once and queued (data_pending_cycles), one change per cycle in the
+	// order made: a create (POST /api/v3/cycle, no If-Match: the cycle has no revision yet; its answer's id replaces the local one), an update
+	// (POST /api/v3/cycle/{id}, the fields changed) or a delete (DELETE /api/v3/cycle/{id}), both with If-Match = the revision the change was
+	// based on. A make, a move or a delete marks its first day(s) in the days of the copy and of the queue (cycles_to_days). Nothing here
+	// checks what only the server knows: its refusals come back as `cycle_failed`.
 	// the change of the queue of a cycle, undefined when none
 	cycle_change : function (id) {
 		return moncycle_store.pending_cycles.find(function (entry) { return String(entry.id) === String(id); });
@@ -871,7 +745,7 @@ export const moncycle_store = {
 	// left to fill in of a finished cycle, at the user's request. Each is a write of a day like any other.
 	queue_not_observed : function (list, last_write_client_utc) {
 		list.forEach(function (date) {
-			let day = Object.assign({}, moncycle_store.days[date] || moncycle_store.blank_day(date), {dayNotObserved : true, cycleFirstDay : !!moncycle_store.cycle_starting(date)});
+			let day = Object.assign({}, moncycle_store.days[date] || blank_day(date), {dayNotObserved : true, cycleFirstDay : !!moncycle_store.cycle_starting(date)});
 			moncycle_store.queue_day(moncycle_store.body_of_day(day, last_write_client_utc));
 		});
 	},
@@ -956,10 +830,6 @@ export const moncycle_store = {
 		moncycle_store.cycles_changed(dates.length ? moncycle_store.cycles_to_days(dates) : [], "server");
 		moncycle_store.emit_status();
 	},
-	// The cycle as the server holds it now, from a 412 revision_mismatch; null for any other failure.
-	cycle_mismatch_of : function (jqXHR) {
-		return moncycle_store.mismatch_of(jqXHR);
-	},
 	// A change of a cycle answered 412: nothing was written. When the cycle of this device holds what the server's holds, there is nothing to
 	// choose: the copy takes the server's. Else the cycle is to check: this device's version stays in the copy until the user chooses.
 	cycle_mismatch : function (entry, current) {
@@ -1026,8 +896,8 @@ export const moncycle_store = {
 	// The server refused a change of a cycle for good: the change is dropped and the cycles are read again (the server holds something else
 	// than the copy). `cycle_exists` (a date that starts another cycle: details.id), `cycle_finished` (the type of a finished cycle),
 	// `not_found` (deleted elsewhere), `stale_write` (written later elsewhere, a change sent without If-Match), a validation_failed.
-	cycle_rejected : async function (entry, jqXHR) {
-		let error = moncycle_store.error_of(jqXHR);
+	cycle_rejected : async function (entry, rejection) {
+		let error = moncycle_store.error_of(rejection);
 		let latest = moncycle_store.cycle_change(entry.id);
 		if (latest === entry) moncycle_store.drop_cycle_change(entry.id);
 		let shown = moncycle_store.cycle_by_id(entry.id);
@@ -1114,9 +984,7 @@ export const moncycle_store = {
 		return {cycles : before !== JSON.stringify(moncycle_store.cycles), days : days};
 	},
 
-	/* -----------------------------------------------------------------------
-	** A DESCRIPTION COPIED INTO THE COMMENTS OF ITS DAYS
-	** ====================================================================== */
+	// A DESCRIPTION COPIED INTO THE COMMENTS OF ITS DAYS
 	// the list of a Day that carries a description, by the type the API gives it
 	description_field : {sensation : "freeMucusSensation", observation : "freeMucusObservation", "undefined" : "freeOther"},
 	// the longest comment the day form takes (index.html, maxlength of #from_com); the server's own limit
@@ -1130,7 +998,7 @@ export const moncycle_store = {
 	body_of_day : function (day, last_write_client_utc) {
 		let body = {};
 		Object.keys(day).forEach(function (key) {
-			if (!moncycle_store.day_meta.includes(key)) body[key] = Array.isArray(day[key]) ? day[key].slice() : day[key];
+			if (!day_meta.includes(key)) body[key] = Array.isArray(day[key]) ? day[key].slice() : day[key];
 		});
 		body.date = day.date;
 		body.lastWriteClientUtc = last_write_client_utc;
@@ -1218,10 +1086,10 @@ export const moncycle_store = {
 		let failure = null;
 		let stop = false;  // no answer: the network is down, nothing more is tried in this pass
 		// a failure a later try can mend (else the error is null: the caller handles it)
-		const failed_once = function (key, jqXHR) {
-			let error = moncycle_store.error_of(jqXHR);
+		const failed_once = function (key, rejection) {
+			let error = moncycle_store.error_of(rejection);
 			moncycle_store.error = error;
-			failure = jqXHR;
+			failure = rejection;
 			failed[key] = true;
 			if (error.kind == "network") stop = true;
 		};
@@ -1230,14 +1098,14 @@ export const moncycle_store = {
 			let description = moncycle_store.pending_descriptions.find(function (queued) { return !(("description:" + queued.name) in failed); });
 			if (description === undefined) break;
 			try { moncycle_store.description_sent(description, await moncycle_store.send_description(description)); }
-			catch (jqXHR) {
-				if (moncycle_store.expired || moncycle_store.is_unauthorized(jqXHR)) throw jqXHR;
-				let error = moncycle_store.error_of(jqXHR);
+			catch (rejection) {
+				if (moncycle_store.expired || moncycle_store.is_unauthorized(rejection)) throw rejection;
+				let error = moncycle_store.error_of(rejection);
 				if (error.kind == "rejected") {
 					await moncycle_store.description_rejected(description, error);
 					await moncycle_store.reload_stale().catch(function () { });
 				}
-				else failed_once("description:" + description.name, jqXHR);
+				else failed_once("description:" + description.name, rejection);
 			}
 		}
 
@@ -1245,16 +1113,16 @@ export const moncycle_store = {
 			let change = moncycle_store.pending_cycles.find(function (queued) { return !(("cycle:" + queued.id) in failed); });
 			if (change === undefined) break;
 			try { moncycle_store.cycle_sent(change, await moncycle_store.send_cycle(change)); }
-			catch (jqXHR) {
-				if (moncycle_store.expired || moncycle_store.is_unauthorized(jqXHR)) throw jqXHR;
-				let error = moncycle_store.error_of(jqXHR);
-				let current = moncycle_store.cycle_mismatch_of(jqXHR);
+			catch (rejection) {
+				if (moncycle_store.expired || moncycle_store.is_unauthorized(rejection)) throw rejection;
+				let error = moncycle_store.error_of(rejection);
+				let current = moncycle_store.mismatch_of(rejection);
 				// (a 412 without the cycle: it is read; the change is never dropped for want of it)
-				if (!current && jqXHR.status == 412) current = await moncycle_store.request("GET", moncycle_config.api_url("/cycle/" + encodeURIComponent(change.id))).then(function (ret) { return ret && ret.data; }, function () { return null; });
+				if (!current && rejection.status == 412) current = await moncycle_store.request("GET", moncycle_config.api_url("/cycle/" + encodeURIComponent(change.id))).then(function (ret) { return ret && ret.data; }, function () { return null; });
 				if (current) moncycle_store.cycle_mismatch(change, current);
-				else if (jqXHR.status == 412) failed_once("cycle:" + change.id, jqXHR);
-				else if (error.kind == "rejected") await moncycle_store.cycle_rejected(change, jqXHR);
-				else failed_once("cycle:" + change.id, jqXHR);
+				else if (rejection.status == 412) failed_once("cycle:" + change.id, rejection);
+				else if (error.kind == "rejected") await moncycle_store.cycle_rejected(change, rejection);
+				else failed_once("cycle:" + change.id, rejection);
 			}
 		}
 
@@ -1272,19 +1140,19 @@ export const moncycle_store = {
 				let entry = moncycle_store.pending[date];
 				sending[date] = true;
 				try { moncycle_store.sent(date, entry, await moncycle_store.send(date, entry)); }
-				catch (jqXHR) {
-					if (moncycle_store.expired || moncycle_store.is_unauthorized(jqXHR)) { fatal = jqXHR; return; }
-					let error = moncycle_store.error_of(jqXHR);
-					let current = moncycle_store.mismatch_of(jqXHR);
+				catch (rejection) {
+					if (moncycle_store.expired || moncycle_store.is_unauthorized(rejection)) { fatal = rejection; return; }
+					let error = moncycle_store.error_of(rejection);
+					let current = moncycle_store.mismatch_of(rejection);
 					// (a 412 without the day: it is read; the change is never dropped for want of it)
-					if (!current && jqXHR.status == 412) current = await moncycle_store.request("GET", moncycle_config.api_url("/day/" + encodeURIComponent(date))).then(function (ret) { return ret && ret.data; }, function () { return null; });
+					if (!current && rejection.status == 412) current = await moncycle_store.request("GET", moncycle_config.api_url("/day/" + encodeURIComponent(date))).then(function (ret) { return ret && ret.data; }, function () { return null; });
 					if (current) moncycle_store.mismatch(date, entry, current);
-					else if (jqXHR.status == 412) failed_once(date, jqXHR);
+					else if (rejection.status == 412) failed_once(date, rejection);
 					else if (error.kind == "rejected") {
 						moncycle_store.rejected(date, entry, error);
 						await moncycle_store.reload_stale().catch(function () { });
 					}
-					else failed_once(date, jqXHR);
+					else failed_once(date, rejection);
 				}
 				finally { delete sending[date]; }
 			}
@@ -1300,11 +1168,10 @@ export const moncycle_store = {
 			throw failure;
 		}
 	},
-	// A write of a day names the revision its change was based on (If-Match: "7"; "0": a day the copy believes has no row). An entry queued
-	// by a version of the app before revisions has none, and is sent as that version sent it.
+	// A write of a day names the revision its change was based on (If-Match: "7"; "0": a day the copy believes has no row).
 	send : function (date, entry) {
 		let url = moncycle_config.api_url("/day/" + encodeURIComponent(date));
-		let headers = Number.isInteger(entry.base) && entry.base >= 0 ? {"If-Match" : '"' + entry.base + '"'} : {};
+		let headers = {"If-Match" : '"' + entry.base + '"'};
 		if (entry.op == "delete") {
 			return moncycle_store.request_answer("DELETE", url + (entry.lastWriteClientUtc ? "?lastWriteClientUtc=" + encodeURIComponent(entry.lastWriteClientUtc) : ""), undefined, headers);
 		}
@@ -1331,7 +1198,7 @@ export const moncycle_store = {
 		let data = answer && answer.json && answer.json.data;
 		let newer = moncycle_store.pending[date];
 		if (newer !== entry) {
-			if (newer && revision !== null && Number.isInteger(newer.base)) {
+			if (newer && revision !== null) {
 				newer.base = revision;
 				moncycle_store.write(moncycle_store.keys.pending, moncycle_store.pending);
 			}
@@ -1343,7 +1210,7 @@ export const moncycle_store = {
 		moncycle_store.touched[date] = true;
 		let before = JSON.stringify(moncycle_store.days[date]);
 		if (entry.op == "put" && data) moncycle_store.set_day(data);
-		else if (entry.op == "delete" && revision !== null) moncycle_store.set_day(Object.assign(moncycle_store.blank_day(date), {revision : revision}));
+		else if (entry.op == "delete" && revision !== null) moncycle_store.set_day(Object.assign(blank_day(date), {revision : revision}));
 		else if (!moncycle_store.stale.includes(date)) {
 			// no day and no revision in the answer: the copy does not know which version the server holds
 			moncycle_store.stale.push(date);
@@ -1355,13 +1222,11 @@ export const moncycle_store = {
 		moncycle_store.emit_status();
 	},
 
-	/* -----------------------------------------------------------------------
-	** CONFLICTS: a day someone else changed since this change was based on it
-	** ====================================================================== */
+	// CONFLICTS: a day someone else changed since this change was based on it
 	// The day as the server holds it now, from a 412 revision_mismatch; null for any other failure.
-	mismatch_of : function (jqXHR) {
-		let error = (jqXHR && jqXHR.responseJSON || {}).error || {};
-		if (jqXHR.status != 412 || error.code !== "revision_mismatch") return null;
+	mismatch_of : function (rejection) {
+		let error = (rejection && rejection.responseJSON || {}).error || {};
+		if (rejection.status != 412 || error.code !== "revision_mismatch") return null;
 		let current = (error.details || {}).current;
 		return current && typeof current === "object" ? current : null;
 	},
@@ -1524,7 +1389,7 @@ export const moncycle_store = {
 			if (!moncycle_store.pending[date] && !moncycle_store.conflicts[date]) {
 				let answer = await moncycle_store.request("GET", moncycle_config.api_url("/day/" + encodeURIComponent(date)));
 				let before = JSON.stringify(moncycle_store.days[date]);
-				moncycle_store.set_day(answer.data || moncycle_store.blank_day(date));
+				moncycle_store.set_day(answer.data || blank_day(date));
 				let followed = moncycle_store.follow_day(date);
 				if (before !== JSON.stringify(moncycle_store.days[date]) || followed.account) {
 					moncycle_store.emit("changed", {days : followed.days, descriptions : false, account : followed.account, cycles : followed.account, source : "server"});
@@ -1546,9 +1411,7 @@ export const moncycle_store = {
 		moncycle_store.retry_timer = setTimeout(function () { moncycle_store.wake(true); }, delay);
 	},
 
-	/* -----------------------------------------------------------------------
-	** SYNC
-	** ====================================================================== */
+	// SYNC
 	// Sends what waits, then fetches what changed. Resolves with what the answer changed in the copy.
 	// A sync already running is the one returned.
 	sync : function () {
@@ -1563,9 +1426,9 @@ export const moncycle_store = {
 						.then(moncycle_store.pull_account)
 						.then(moncycle_store.pull);
 				})
-				.catch(function (jqXHR) {
-					if (jqXHR && jqXHR.status !== undefined && !moncycle_store.is_unauthorized(jqXHR)) moncycle_store.error = moncycle_store.error_of(jqXHR);
-					throw jqXHR;
+				.catch(function (rejection) {
+					if (rejection && rejection.status !== undefined && !moncycle_store.is_unauthorized(rejection)) moncycle_store.error = moncycle_store.error_of(rejection);
+					throw rejection;
 				})
 				.finally(function () {
 					moncycle_store.syncing = null;
@@ -1599,9 +1462,9 @@ export const moncycle_store = {
 			if (known === null) return;
 			window.location.reload();
 			return new Promise(function () { });
-		}, function (jqXHR) {
+		}, function (rejection) {
 			// no answer: the version is checked at the next sync
-			if (moncycle_store.is_unauthorized(jqXHR)) throw jqXHR;
+			if (moncycle_store.is_unauthorized(rejection)) throw rejection;
 		});
 	},
 	// version.json, the web app's own file (never the API's): read once per page load; null when it cannot be read.

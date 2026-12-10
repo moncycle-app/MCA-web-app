@@ -128,7 +128,7 @@ function group_of(conflict) {
 	const day = dates.parse(conflict.date);
 	return {key: "month:" + conflict.date.slice(0, 7), label: t("conflicts.group_month", {month: t_list("calendar.months")[day.getMonth()], year: String(day.getFullYear())})};
 }
-export function group_conflicts(list) {
+function group_conflicts(list) {
 	const groups = new Map();
 	list.forEach((conflict) => {
 		const group = group_of(conflict);

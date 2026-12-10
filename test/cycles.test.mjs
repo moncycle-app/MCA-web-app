@@ -12,6 +12,7 @@ import { server, install_fake_api } from "./support/fake_api.mjs";
 install();
 install_fake_api();
 const { moncycle_store: store } = await import("/js/model/store.js");
+const { blank_day } = await import("/js/model/day.js");
 const { moncycle_config } = await import("/js/core/config.js");
 const cycles = await import("/js/model/cycles.js");
 const { structure_of, type_name } = cycles;
@@ -159,7 +160,7 @@ test("a sync keeps what this device changed and has not sent: an update, a delet
 
 test("the local twin places the days in the stored cycles, and a day written offline makes or unmakes one", () => {
 	store.set_cycles([cycle(1, "2026-03-01"), cycle(2, "2026-03-10")]);
-	store.set_day({ ...store.blank_day("2026-03-12"), comment: "x", revision: 1 });
+	store.set_day({ ...blank_day("2026-03-12"), comment: "x", revision: 1 });
 	store.recompute_cycles();
 	assert.equal(store.days["2026-03-12"].cycleStartDate, "2026-03-10");
 	assert.equal(store.days["2026-03-12"].cycleDay, 3);
@@ -214,7 +215,7 @@ test("a cycle deleted: DELETE with If-Match, its first day stays and no longer s
 	held[1] = cycle(1, "2026-03-01");
 	held[2] = cycle(2, "2026-03-10", { revision: 3, comment: "T" });
 	store.set_cycles([held[2], held[1]]);
-	store.set_day({ ...store.blank_day("2026-03-10"), cycleFirstDay: true, comment: "kept", revision: 1 });
+	store.set_day({ ...blank_day("2026-03-10"), cycleFirstDay: true, comment: "kept", revision: 1 });
 	store.queue_cycle_delete(2, "2026-03-20T09:00:00Z");
 	assert.equal(store.days["2026-03-10"].cycleFirstDay, false);
 	assert.equal(store.days["2026-03-10"].comment, "kept");
@@ -307,7 +308,7 @@ test("409 cycle_has_content on a day: the write is dropped, the cycle is back, t
 	const noted = cycle(1, "2026-03-10", { comment: "Holidays", revision: 2 });
 	held[1] = noted;
 	store.set_cycles([noted]);
-	store.set_day({ ...store.blank_day("2026-03-10"), cycleFirstDay: true, comment: "x", revision: 1 });
+	store.set_day({ ...blank_day("2026-03-10"), cycleFirstDay: true, comment: "x", revision: 1 });
 	server.handler = (request) => (request.method === "POST" && request.url.includes("/day/")
 		? { status: 409, json: { error: { code: "cycle_has_content", message: "", details: { cycle: noted } } } } : cycle_server(request));
 	store.queue_day({ date: "2026-03-10", cycleFirstDay: false, comment: "x", lastWriteClientUtc: "2026-03-20T09:00:00Z" });
@@ -330,33 +331,13 @@ test("POST /account moved the current cycle's type: that cycle is read again", a
 	assert.deepEqual(store.type_at("2026-03-12"), { method: "fertilityCare", temperatureTracking: false });
 });
 
-test("a copy of schema 10 is dropped with its queue kept; the cycles' queue and conflicts survive an update of the app", () => {
-	localStorage.setItem("data_version", "10/16dev/test-webapp");
-	localStorage.setItem("data_pending", JSON.stringify({ "2026-03-11": { op: "put", body: { date: "2026-03-11", comment: "x" }, base: 1 } }));
-	store.init();
-	assert.equal(store.pending["2026-03-11"].base, 1);
+test("the cycles' queue survives an update of the app", () => {
 	store.pending_cycles = [{ id: "local-x", op: "create", startDate: "2026-04-01", comment: "T", method: "cervicalMucus", temperatureTracking: false, lastWriteClientUtc: null }];
 	store.write("data_pending_cycles", store.pending_cycles);
 	store.wipe_data(true);
 	store.show_unsent();
 	assert.equal(store.pending_cycles.length, 1);
 	assert.equal(store.cycle_by_id("local-x").comment, "T");
-});
-
-test("a copy of schema 11 is dropped; its queued changes of cycles lose the title the API no longer has", () => {
-	localStorage.setItem("data_version", "11/16dev/test-webapp");
-	localStorage.setItem("data_pending_cycles", JSON.stringify([
-		{ id: 1, op: "update", base: 2, fields: { title: "T" }, lastWriteClientUtc: null },
-		{ id: 2, op: "update", base: 3, fields: { title: "T", comment: "c" }, lastWriteClientUtc: null },
-		{ id: "local-y", op: "create", startDate: "2026-04-01", title: "T", comment: "", method: "cervicalMucus", temperatureTracking: false, lastWriteClientUtc: null },
-	]));
-	localStorage.setItem("data_cycle_conflicts", JSON.stringify({ 4: { id: 4, local: cycle(4, "2026-03-01", { title: "a" }), server: cycle(4, "2026-03-01", { title: "b" }) } }));
-	store.init();
-	assert.deepEqual(store.pending_cycles.map((entry) => entry.id), [2, "local-y"], "a change of the title alone is gone");
-	assert.deepEqual(store.pending_cycles[0].fields, { comment: "c" });
-	assert.equal("title" in store.pending_cycles[1], false);
-	assert.equal("title" in store.cycle_conflicts[4].local, false);
-	assert.equal("title" in store.cycle_conflicts[4].server, false);
 });
 
 // --- what the timeline reads ------------------------------------------------------------------------------------------------------------
@@ -410,7 +391,7 @@ test("a day that stops starting a cycle with a comment: the comment is emptied f
 	held[1] = cycle(1, "2026-03-01");
 	held[2] = cycle(2, "2026-03-10", { comment: "note", revision: 3 });
 	store.set_cycles([{ ...held[2] }, { ...held[1] }]);
-	store.set_day({ ...store.blank_day("2026-03-10"), cycleFirstDay: true, comment: "x", revision: 5 });
+	store.set_day({ ...blank_day("2026-03-10"), cycleFirstDay: true, comment: "x", revision: 5 });
 	assert.equal(store.release_cycle("2026-03-10", "2026-03-20T09:00:00Z"), true);
 	store.queue_day({ date: "2026-03-10", cycleFirstDay: false, comment: "x", lastWriteClientUtc: "2026-03-20T09:00:00Z" });
 	assert.equal(store.cycle_starting("2026-03-10"), null, "gone from the copy at once");
@@ -434,7 +415,7 @@ test("a cycle without a comment needs no release; a day whose release did not go
 	assert.equal(store.release_cycle("2026-03-01", null), false);
 	held[2] = cycle(2, "2026-03-10", { comment: "note", revision: 3 });
 	store.set_cycles([{ ...held[2] }]);
-	store.set_day({ ...store.blank_day("2026-03-10"), cycleFirstDay: true, revision: 5 });
+	store.set_day({ ...blank_day("2026-03-10"), cycleFirstDay: true, revision: 5 });
 	server.handler = (request) => (request.url.endsWith("/cycle/2") ? { status: 503, json: { error: { code: "unavailable", message: "" } } } : cycle_server(request));
 	store.release_cycle("2026-03-10", null);
 	store.queue_delete("2026-03-10", null);
@@ -451,7 +432,7 @@ test("a cycle without a comment needs no release; a day whose release did not go
 test("the days left to fill in marked not observed: each kept as it is, the first day still starts its cycle", () => {
 	store.set_cycles([cycle(1, "2026-03-01")]);
 	server.handler = () => ({ status: 0 });
-	store.set_day({ ...store.blank_day("2026-03-02"), comment: "kept", sexUnion: true, revision: 2 });
+	store.set_day({ ...blank_day("2026-03-02"), comment: "kept", sexUnion: true, revision: 2 });
 	store.queue_not_observed(["2026-03-01", "2026-03-02", "2026-03-03"], "2026-03-20T09:00:00Z");
 	assert.deepEqual(Object.keys(store.pending).sort(), ["2026-03-01", "2026-03-02", "2026-03-03"]);
 	assert.equal(store.pending["2026-03-01"].body.cycleFirstDay, true);
@@ -464,15 +445,12 @@ test("the days left to fill in marked not observed: each kept as it is, the firs
 });
 
 test("each cycle in its own type: a FertilityCare cycle stays one when the account is now cervical mucus", async () => {
-	const { nfp_method_at, is_fc_at, has_temperature_at } = await import("/screens/timeline/cycle_view.js");
+	const { method_at } = await import("/screens/timeline/cycle_view.js");
 	store.account = { ...ACCOUNT, method: "cervicalMucus", temperatureTracking: false };
 	store.set_cycles([cycle(2, "2026-03-10"), cycle(1, "2026-02-10", { method: "fertilityCare", temperatureTracking: true })]);
-	assert.equal(nfp_method_at("2026-02-20"), 4);
-	assert.equal(is_fc_at("2026-02-20"), true);
-	assert.equal(has_temperature_at("2026-02-20"), true);
-	assert.equal(nfp_method_at("2026-03-12"), 2);
-	assert.equal(is_fc_at("2026-03-12"), false);
-	assert.equal(nfp_method_at("2026-01-01"), 2, "before the first cycle: the account's");
+	assert.deepEqual(method_at("2026-02-20"), {fc: true, temperature: true});
+	assert.deepEqual(method_at("2026-03-12"), {fc: false, temperature: false});
+	assert.deepEqual(method_at("2026-01-01"), {fc: false, temperature: false}, "before the first cycle: the account's");
 });
 
 test("the conflicts screen: the rows of a cycle and the fields that differ", async () => {

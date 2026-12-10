@@ -97,5 +97,5 @@ export async function open_today(page) {
 	const row = page.locator("#o-" + today());
 	await expect(row).toBeVisible();
 	await row.click();
-	await expect(page.locator("#jour_form")).toBeVisible();
+	await expect(page.locator("#day_form")).toBeVisible();
 }

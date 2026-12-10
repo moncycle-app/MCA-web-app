@@ -126,11 +126,6 @@ h1.logo {
 	font-weight: 700;
 }
 
-/* the buttons of the timeline, shown once it is loaded */
-.main_button {
-	display: none;
-}
-
 /* --- Buttons -------------------------------------------------------------------------------------------------------------------
 ** one family: a grey button with green text (the default), .primary or a submit input (the action of a form: green), .red (what
 ** deletes or leaves: red outline), .nav_button (the header's links to the other screens: green text, a pill under the pointer),
@@ -339,18 +334,18 @@ input[type=radio] {
 	display: none;
 }
 
-:is(.form_msg, .msg):is(.red, .green):not(:empty) {
+.form_msg:is(.red, .green):not(:empty) {
 	display: block;
 	padding: 9px 12px;
 	border-radius: var(--radius-s);
 	font-size: .9em;
 }
 
-:is(.form_msg, .msg).red:not(:empty) {
+.form_msg.red:not(:empty) {
 	background-color: var(--red-soft);
 }
 
-:is(.form_msg, .msg).green:not(:empty) {
+.form_msg.green:not(:empty) {
 	background-color: var(--green-soft);
 }
 
@@ -519,10 +514,6 @@ input[type=radio] {
 
 .green {
 	color: var(--green-ink);
-}
-
-.err {
-	color: var(--red-ink);
 }
 
 .bold {

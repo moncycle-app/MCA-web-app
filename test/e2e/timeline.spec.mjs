@@ -6,9 +6,9 @@ test("a day is saved, shown as text, and kept after a reload", async ({ page, si
 	await page.locator("#go_green").check();
 	await page.locator("#from_com").fill("<b>x</b>");
 	await page.locator("#from_com").blur();
-	await expect(page.locator("#jour_form_saved")).toBeVisible();
+	await expect(page.locator("#day_form_saved")).toBeVisible();
 	await expect(page.locator("#from_com")).toHaveValue("<b>x</b>");
-	await expect(page.locator("#jour_form b.comment, #jour_form #from_com b")).toHaveCount(0);
+	await expect(page.locator("#day_form b.comment, #day_form #from_com b")).toHaveCount(0);
 	await page.reload();
 	await open_today(page);
 	await expect(page.locator("#from_com")).toHaveValue("<b>x</b>");
@@ -20,11 +20,11 @@ test("a day that cannot be sent waits in the queue, then goes", async ({ page, s
 	await open_today(signed_in);
 	await page.route("**/api/v3/day**", (route) => route.abort());
 	await page.locator("#go_yellow").check();
-	await expect(page.locator("#jour_form_unsent")).toBeVisible();
+	await expect(page.locator("#day_form_unsent")).toBeVisible();
 	await page.unroute("**/api/v3/day**");
 	await page.locator("#sync_retry").click();
-	await expect(page.locator("#jour_form_saved")).toBeVisible();
-	await expect(page.locator("#jour_form_unsent")).toBeHidden();
+	await expect(page.locator("#day_form_saved")).toBeVisible();
+	await expect(page.locator("#day_form_unsent")).toBeHidden();
 	expect(await page.evaluate(() => Object.keys(JSON.parse(localStorage.data_pending || "{}")).length)).toBe(0);
 });
 

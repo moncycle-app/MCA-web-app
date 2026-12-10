@@ -16,7 +16,7 @@
 ** app and the server are, and nothing is sent, dropped or erased. */
 import { t } from "./i18n.js";
 
-export function notice_text(detail) {
+function notice_text(detail) {
 	const range = detail.range.min === detail.range.max ? t("compat.range_one", {min: detail.range.min}) : t("compat.range_many", {min: detail.range.min, max: detail.range.max});
 	return t("compat.notice", {webapp: detail.webapp, range: range, api: detail.api});
 }

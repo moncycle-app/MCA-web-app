@@ -18,7 +18,7 @@ import { t, t_map, t_node, format_number } from "../../js/core/i18n.js";
 import { date_compact, format_temperature } from "../../js/model/format.js";
 import { heat as temperature_heat } from "../../js/model/temperature.js";
 import { by_id, el, display } from "../../js/core/dom.js";
-import { counter_days, nfp_method_from_api, peak_follow_days, type_name } from "../../js/model/cycles.js";
+import { counter_days, peak_follow_days, type_name } from "../../js/model/cycles.js";
 import { cycle_stats, fill_level, filled_percent, todo_runs } from "../../js/model/cycle_stats.js";
 import { description_cell } from "./recap_view.js";
 import { close_menu, open_menu } from "./day_form.js";
@@ -30,38 +30,25 @@ function each(selector, action) {
 	document.querySelectorAll(selector).forEach(action);
 }
 
-// Each cycle is shown in its own type (introduction, section 7 of the API): its notation and whether it records temperature, whatever the
-// account's is now. The 1-4 integer the drawing functions read (1 mucus + temperature, 2 mucus, 3 FertilityCare, 4 FertilityCare +
-// temperature), for the cycle a date is in (the account's before the first cycle).
-export function nfp_method_at(date) {
+// Each cycle is shown in its own type (introduction, section 7 of the API), whatever the account's is now: {fc, temperature} of the cycle a
+// date is in (the account's before the first cycle).
+export function method_at(date) {
 	const type = moncycle_store.type_at(date);
-	return nfp_method_from_api(type.method, type.temperatureTracking);
-}
-export function is_fc_at(date) {
-	const nfp_method = nfp_method_at(date);
-	return nfp_method == 3 || nfp_method == 4;
-}
-export function has_temperature_at(date) {
-	return moncycle_store.type_at(date).temperatureTracking;
-}
-// What the type of the cycle of a date shows, as the figures read it (cycle_stats.js): {fc, temperature}
-export function stats_method_at(date) {
-	const nfp_method = nfp_method_at(date);
-	return {fc: nfp_method == 3 || nfp_method == 4, temperature: nfp_method == 1 || nfp_method == 4};
+	return {fc: type.method === "fertilityCare", temperature: type.temperatureTracking};
 }
 
-// What the type of a cycle does not have is not shown (the classes pas_mucus, pas_fc... of the markup), cycle by cycle
+// What the type of a cycle does not have is not shown (the classes not_mucus, not_fc... of the markup), cycle by cycle
 export function hide_method_parts() {
 	each(".cycle[data-start], .cycle_recap[data-start]", (box) => {
 		const name = type_name(moncycle_store.type_at(box.dataset.start));
-		box.querySelectorAll(`.pas_${name}`).forEach((part) => { part.style.display = "none"; });
+		box.querySelectorAll(`.not_${name}`).forEach((part) => { part.style.display = "none"; });
 	});
 }
 // The day form shows the parts of the type of the day's cycle, and only those: it is the same form for every day.
 export function show_form_parts(date) {
 	const name = type_name(moncycle_store.type_at(date));
-	by_id("jour_form").querySelectorAll(".pas_mucus, .pas_mucus_temp, .pas_fc, .pas_fc_temp").forEach((part) => {
-		part.style.display = part.classList.contains(`pas_${name}`) ? "none" : "";
+	by_id("day_form").querySelectorAll(".not_mucus, .not_mucus_temp, .not_fc, .not_fc_temp").forEach((part) => {
+		part.style.display = part.classList.contains(`not_${name}`) ? "none" : "";
 	});
 }
 
@@ -81,12 +68,12 @@ const HEADING_KEYS = {
 function fill_cycle_heading(heading) {
 	const {start, end, nb, view} = heading.dataset;
 	const keys = HEADING_KEYS[view] || HEADING_KEYS.timeline;
-	const stats = cycle_stats(moncycle_store.days, start, end, stats_method_at(start));
+	const stats = cycle_stats(moncycle_store.days, start, end, method_at(start));
 	// the cycle under way: it ends today, and no pause closed it
 	const ongoing = end == dates.str(dates.now()) && !stats.kinds.paused;
 	const left = stats.kinds.to_fill;
 	const end_span = el("span", {class: "cycle_fin", text: t(ongoing ? keys.today : keys.end, {end: date_compact(dates.parse(end), false)})});
-	const nb_span = el("span", {class: left ? "nb_jours nb_to_fill" : "nb_jours", text: String(left || nb)});
+	const nb_span = el("span", {class: left ? "day_count nb_to_fill" : "day_count", text: String(left || nb)});
 	heading.replaceChildren(t_node(left ? keys.to_fill : keys.filled, {start: date_compact(dates.parse(start), false), end: end_span, nb: nb_span}));
 }
 // The headings of the cycle that starts on `start`, drawn again from the copy (a day of it changed)
@@ -100,11 +87,11 @@ export function new_cycle_form(prepend=true) {
 	let max_date = dates.str(dates.now());
 	let min_date = "";
 	if (prepend && state.cycle_cursor>0) {
-		max_date = state.constante.all_cycles_1st_day[state.cycle_cursor-1];
+		max_date = state.account.allCyclesFirstDay[state.cycle_cursor-1];
 		max_date = dates.str(new Date(dates.parse(max_date) - (1000*60*60*24)));
 	}
 	else if (!prepend) {
-		let min_start = dates.parse(state.constante.all_observation_paused_dates[0]);
+		let min_start = dates.parse(state.account.allObservationPausedDates[0]);
 		min_start.setDate(min_start.getDate()+1);
 		min_date = dates.str(min_start);
 	}
@@ -151,7 +138,7 @@ export function draw_peak_marks() {
 	each(".obs .s", (cell) => { cell.replaceChildren(); display(cell, true); });
 	each(".day .s", (cell) => cell.classList.remove("j_pic"));
 	state.peaks.forEach(s => {
-		const peak_text = is_fc_at(s) ? t("timeline.peak_fc") : t("timeline.peak_mucus");
+		const peak_text = method_at(s).fc ? t("timeline.peak_fc") : t("timeline.peak_mucus");
 		const peak_day = by_id(`o-${s}`);
 		let last = 3;
 		const siblings = [...peak_day.parentElement.children];
@@ -168,7 +155,7 @@ export function draw_peak_marks() {
 	each(".obs .n", (cell) => { cell.replaceChildren(); display(cell, false); });
 	Object.entries(state.counter_starts).forEach(([d, c]) => {
 		// a counter is a mark of the cervical mucus notation
-		if (is_fc_at(d)) return;
+		if (method_at(d).fc) return;
 		counter_days(d, c).forEach(({date, n}) => {
 			each(`#o-${date} .n`, (cell) => { cell.textContent = t("timeline.peak_offset", {n: n}); });
 			const peak_cell = document.querySelector(`#ro-${date} .s`);
@@ -297,7 +284,7 @@ function fill_node(stats, from, to, ongoing) {
 
 // The figures of one cycle (cycle_stats.js), from the local copy: how much of it is filled in. Every figure is text.
 function cycle_stats_node(from, to) {
-	const stats = cycle_stats(moncycle_store.days, from, to, stats_method_at(from));
+	const stats = cycle_stats(moncycle_store.days, from, to, method_at(from));
 	// the cycle under way: it ends today, and no pause closed it
 	const ongoing = to == dates.str(dates.now()) && !stats.kinds.paused;
 	return el("div", {class: "cycle_stats_body"}, fill_node(stats, from, to, ongoing));
@@ -346,7 +333,7 @@ export function close_cycle_options() {
 export function cycle2timeline(c, nb, fin) {
 	let c_id = "c-" + c;
 	let c_title = cycle_heading_node("h2", {class: `title title_${c}`, for: c}, "timeline", c, dates.str(fin), nb);
-	let c_graph = el("div", {class: "graph pas_mucus pas_fc", id: `graph-${c_id}`}, el("canvas", {id: `canvas-${c_id}`}));
+	let c_graph = el("div", {class: "graph not_mucus not_fc", id: `graph-${c_id}`}, el("canvas", {id: `canvas-${c_id}`}));
 	c_graph.style.display = "none";
 	c_title.addEventListener("click", cycle_title_click);
 	// the title and its options stick together at the top of the page: they open where the title is, however far down the cycle
@@ -360,9 +347,8 @@ export function day_timeline2timeline(j) {
 	let o_date = dates.parse(j.date_obs);
 	let o_id = "o-" + dates.str(o_date);
 	let o_class = "day";
-	const nfp_method = nfp_method_at(dates.str(o_date));
-	if (nfp_method==3 || nfp_method==4) o_class += " o_fc";
-	else o_class += " o_mucus";
+	const method = method_at(dates.str(o_date));
+	o_class += method.fc ? " o_fc" : " o_mucus";
 	if (j.observation_paused) o_class += " o_paused";
 	let day_timeline = el("div", {id: o_id, class: o_class, date: dates.str(o_date)});
 	// the stamp of the day colours its whole row (timeline.css, .stamp_*): its square, its tint, its day number
@@ -407,23 +393,23 @@ export function day_timeline2timeline(j) {
 			}
 			// no stamp (a note or a temperature only): an empty square, so that the squares stay in one column
 			else day_timeline.append(el("span", {class: "g g_none"}));
-			day_timeline.append(el("span", {class: "fc pas_mucus pas_mucus_temp"}, ...fc_note2nodes(j.fc_score || "")));
-			if ((nfp_method==1 || nfp_method==4) && j.temperature) {
+			day_timeline.append(el("span", {class: "fc not_mucus not_mucus_temp"}, ...fc_note2nodes(j.fc_score || "")));
+			if (method.temperature && j.temperature) {
 				let temp = parseFloat(j.temperature);
 				// how warm, from 0 (36.5° and under) to 1 (37.5° and over): the colours are in timeline.css, the chart's curve takes the same
 				const heat = String(temperature_heat(temp));
-				const temp_cell = el("span", {class: "t pas_mucus pas_fc", text: format_temperature(temp)});
+				const temp_cell = el("span", {class: "t not_mucus not_fc", text: format_temperature(temp)});
 				temp_cell.style.setProperty("--heat", heat);
 				day_timeline.append(temp_cell);
 				if (j.time_temp_taken) {
 					let hm = j.time_temp_taken.substring(0,5).split(':');
-					const time_cell = el("span", {class: "th mucus pas_fc pas_mucus", text: t("timeline.temperature_time", {hh: hm[0], mm: hm[1]})});
+					const time_cell = el("span", {class: "th mucus not_fc not_mucus", text: t("timeline.temperature_time", {hh: hm[0], mm: hm[1]})});
 					time_cell.style.setProperty("--heat", heat);
 					day_timeline.append(time_cell);
 				}
 				tbd = false;
 			}
-			if ((nfp_method==3 || nfp_method==4) && j.fc_score) tbd = false;
+			if (method.fc && j.fc_score) tbd = false;
 		}
 		if (tbd) {
 			day_timeline.querySelector(".g_none")?.remove();
@@ -439,7 +425,7 @@ export function day_timeline2timeline(j) {
 		day_timeline.append(el("span", {class: "u", text: j.union_sex ? t("timeline.union") : ""}));
 		if (!j.day_not_observed) {
 			day_timeline.append(description_cell(j.description));
-			if (state.arrow_id[j.fc_arrow]) day_timeline.append(el("span", {class: "fle pas_mucus pas_mucus_temp", text: t_map("timeline.arrow_glyph")[j.fc_arrow] || ""}));
+			if (state.arrow_id[j.fc_arrow]) day_timeline.append(el("span", {class: "fle not_mucus not_mucus_temp", text: t_map("timeline.arrow_glyph")[j.fc_arrow] || ""}));
 		}
 		else day_timeline.append(el("span", {class: "p", text: t("timeline.not_observed")}));
 	}
@@ -479,7 +465,7 @@ function with_body(row) {
 // A FertilityCare note for the page: its codes in colour, the rest as it is. The note is built from the codes of the API, but
 // the note is text all the same: it comes out as text nodes and <span>s, never as HTML. The first occurrence of each code gets a span, in
 // the order below, and a span made earlier can be inside a later one (the "AP" of an "RAP"), as it always was. Returns the nodes.
-export function fc_note2nodes(note) {
+function fc_note2nodes(note) {
 	const should_be_red = ['VL', 'VH', 'H', 'M'];
 	// brown is glued to the flow, or first in the note: any other B is a letter of the mucus
 	if (/^(VH|VL|H|M|L)?B/i.test(note)) should_be_red.push('B');

@@ -12,15 +12,15 @@
 	<!-- ===== The menu: one entry per panel below. A panel opens with the address #name (settings#securite). ===== -->
 	<nav id="menu">
 		<h2 data-i18n="settings.settings"></h2>
-		<a class="menu_item" id="menu_suivi" href="#/settings/suivi">
+		<a class="menu_item" id="menu_tracking" href="#/settings/tracking">
 			<span data-i18n="settings.menu_icon_follow" class="menu_icon"></span>
 			<span class="menu_text"><b data-i18n="settings.menu_follow"></b><small data-i18n="settings.menu_follow_hint"></small></span>
 		</a>
-		<a class="menu_item" id="menu_profil" href="#/settings/profil">
+		<a class="menu_item" id="menu_profile" href="#/settings/profile">
 			<span data-i18n="settings.menu_icon_profile" class="menu_icon"></span>
 			<span class="menu_text"><b data-i18n="settings.menu_profile"></b><small data-i18n="settings.menu_profile_hint"></small></span>
 		</a>
-		<a class="menu_item" id="menu_affichage" href="#/settings/affichage">
+		<a class="menu_item" id="menu_display" href="#/settings/display">
 			<span data-i18n="settings.menu_icon_display" class="menu_icon"></span>
 			<span class="menu_text"><b data-i18n="settings.menu_display"></b><small data-i18n="settings.menu_display_hint"></small></span>
 		</a>
@@ -32,39 +32,38 @@
 			<span data-i18n="settings.menu_icon_notifications" class="menu_icon"></span>
 			<span class="menu_text"><b data-i18n="settings.menu_notifications"></b><small data-i18n="settings.menu_notifications_hint"></small></span>
 		</a>
-		<a class="menu_item" id="menu_donnees" href="#/settings/donnees">
+		<a class="menu_item" id="menu_data" href="#/settings/data">
 			<span data-i18n="settings.menu_icon_data" class="menu_icon"></span>
 			<span class="menu_text"><b data-i18n="settings.menu_data"></b><small data-i18n="settings.menu_data_hint"></small></span>
 		</a>
-		<a class="menu_item" id="menu_connexion" href="#/settings/connexion">
+		<a class="menu_item" id="menu_sign_in" href="#/settings/sign_in">
 			<span data-i18n="settings.menu_icon_login" class="menu_icon"></span>
 			<span class="menu_text"><b data-i18n="settings.menu_login"></b><small data-i18n="settings.menu_login_hint"></small></span>
 		</a>
-		<a class="menu_item" id="menu_appareils" href="#/settings/appareils">
+		<a class="menu_item" id="menu_devices" href="#/settings/devices">
 			<span data-i18n="settings.menu_icon_devices" class="menu_icon"></span>
 			<span class="menu_text"><b data-i18n="settings.menu_devices"></b><small data-i18n="settings.menu_devices_hint"></small></span>
 		</a>
-		<a class="menu_item" id="menu_apropos" href="#/settings/apropos">
+		<a class="menu_item" id="menu_about" href="#/settings/about">
 			<span data-i18n="settings.menu_icon_about" class="menu_icon"></span>
 			<span class="menu_text"><b data-i18n="settings.menu_about"></b><small data-i18n="settings.menu_about_hint"></small></span>
 		</a>
-		<a class="menu_item" id="menu_actualites" href="#/settings/actualites" hidden>
+		<a class="menu_item" id="menu_news" href="#/settings/news" hidden>
 			<span data-i18n="settings.menu_icon_news" class="menu_icon"></span>
 			<span class="menu_text"><b data-i18n="settings.menu_news"></b><small data-i18n="settings.menu_news_hint"></small></span>
 		</a>
-		<a class="menu_item menu_danger" id="menu_suppression" href="#/settings/suppression">
+		<a class="menu_item menu_danger" id="menu_deletion" href="#/settings/deletion">
 			<span data-i18n="settings.menu_icon_deletion" class="menu_icon"></span>
 			<span class="menu_text"><b data-i18n="settings.menu_deletion"></b><small data-i18n="settings.menu_deletion_hint"></small></span>
 		</a>
 	</nav>
 
-
-	<!-- ===== Mon suivi: every control saves by itself ===== -->
-	<section class="panel" id="panel_suivi" hidden>
+	<!-- ===== Mon tracking: every control saves by itself ===== -->
+	<section class="panel" id="panel_tracking" hidden>
 		<h2 data-i18n="settings.follow_title"></h2>
 		<p data-i18n="settings.autosave_hint" class="label_info"></p>
 
-		<form id="f_suivi">
+		<form id="f_tracking">
 			<fieldset class="choice_group">
 				<legend data-i18n="settings.method_label"></legend>
 				<span data-i18n="settings.method_hint" class="label_info"></span>
@@ -108,13 +107,12 @@
 		</form>
 	</section>
 
-
-	<!-- ===== Mon profil: every control saves by itself ===== -->
-	<section class="panel" id="panel_profil" hidden>
+	<!-- ===== Mon profile: every control saves by itself ===== -->
+	<section class="panel" id="panel_profile" hidden>
 		<h2 data-i18n="settings.profile_title"></h2>
 		<p data-i18n="settings.autosave_hint" class="label_info"></p>
 
-		<form id="f_profil">
+		<form id="f_profile">
 			<div class="field">
 				<label data-i18n="settings.nickname_label" for="i_nickname"></label>
 				<input type="text" id="i_nickname" name="nickname" required maxlength="255" autocomplete="off" />
@@ -147,9 +145,8 @@
 		</form>
 	</section>
 
-
 	<!-- ===== Affichage: the optional settings, one form each; a change is sent at once (a form of its own, so that the script only submits it) ===== -->
-	<section class="panel" id="panel_affichage" hidden>
+	<section class="panel" id="panel_display" hidden>
 		<h2 data-i18n="settings.display_panel_title"></h2>
 		<p data-i18n="settings.autosave_hint" class="label_info"></p>
 
@@ -213,7 +210,6 @@
 		</form>
 	</section>
 
-
 	<!-- ===== Sensations & observations ===== -->
 	<section class="panel" id="panel_descriptions" hidden>
 		<h2 data-i18n="settings.descriptions_title"></h2>
@@ -240,12 +236,11 @@
 		</details>
 	</section>
 
-
 	<!-- ===== Cycles par e-mail ===== -->
 	<section class="panel" id="panel_notifications" hidden>
 		<h2 data-i18n="settings.notifications_title"></h2>
 
-		<form class="setting_form" id="f_auto_mail" data-setting="autoMailExport" action="api/v3/account" method="post">
+		<form class="setting_form" data-setting="autoMailExport" action="api/v3/account" method="post">
 			<div class="choice choice_check">
 				<input type="checkbox" name="autoMailExport" value="1" id="i_auto_mail_export" />
 				<label for="i_auto_mail_export">
@@ -270,14 +265,13 @@
 				<input type="password" id="i_notification_emails_password" name="password" autocomplete="current-password" required />
 				<span data-i18n="settings.notice_mail_hint" class="label_info"></span>
 			</div>
-			<button data-i18n="settings.save" type="submit" id="but_notification_emails" class="primary"></button>
+			<button data-i18n="settings.save" type="submit" class="primary"></button>
 			<p class="form_msg" role="status"></p>
 		</form>
 	</section>
 
-
 	<!-- ===== Mes données: export, import ===== -->
-	<section class="panel" id="panel_donnees" hidden>
+	<section class="panel" id="panel_data" hidden>
 		<h2 data-i18n="settings.data_title"></h2>
 
 		<h3 data-i18n="settings.export_title"></h3>
@@ -352,9 +346,8 @@
 		<a data-i18n="settings.raw_button" class="button" id="a_raw_export" href="api/v3/all_of_my_data_plz"></a>
 	</section>
 
-
 	<!-- ===== Connexion et sécurité ===== -->
-	<section class="panel" id="panel_connexion" hidden>
+	<section class="panel" id="panel_sign_in" hidden>
 		<h2 data-i18n="settings.login_title"></h2>
 
 		<div class="card">
@@ -377,7 +370,7 @@
 						<label data-i18n="settings.totp_code_label" for="i_login_email_code"></label>
 						<input type="number" id="i_login_email_code" name="code" inputmode="numeric" autocomplete="one-time-code" />
 					</div>
-					<button data-i18n="settings.send_link" type="submit" id="but_login_email" class="primary"></button>
+					<button data-i18n="settings.send_link" type="submit" class="primary"></button>
 					<p class="form_msg" role="status"></p>
 				</form>
 			</details>
@@ -408,7 +401,7 @@
 							<span data-i18n="settings.logout_others_hint" class="choice_text"></span>
 						</label>
 					</div>
-					<button data-i18n="settings.save" type="submit" id="but_mdp_change" class="primary"></button>
+					<button data-i18n="settings.save" type="submit" class="primary"></button>
 					<p class="form_msg" role="status"></p>
 				</form>
 			</details>
@@ -441,7 +434,7 @@
 						<label data-i18n="settings.code_label" for="i_totp_code"></label>
 						<input type="number" id="i_totp_code" name="tmp_code" class="input_user_account_totp" inputmode="numeric" autocomplete="one-time-code" required />
 					</div>
-					<button data-i18n="settings.totp_enable" type="submit" id="i_submit_otp" class="primary"></button>
+					<button data-i18n="settings.totp_enable" type="submit" class="primary"></button>
 				</form>
 			</div>
 
@@ -462,9 +455,8 @@
 		</div>
 	</section>
 
-
 	<!-- ===== Appareils et accès: connections, access tokens ===== -->
-	<section class="panel" id="panel_appareils" hidden>
+	<section class="panel" id="panel_devices" hidden>
 		<h2 data-i18n="settings.devices_title"></h2>
 
 		<h3 data-i18n="settings.connections_title"></h3>
@@ -472,12 +464,12 @@
 		<div id="tokens_container"><center data-i18n="settings.icon_loading"></center></div>
 		<p class="form_msg" id="tokens_msg" role="status"></p>
 		<form id="f_tokens_revoke_all" action="api/v3/token?others=true" method="delete">
-			<button data-i18n="settings.revoke_all_button" type="submit" class="red" id="but_tokens_revoke_all"></button>
+			<button data-i18n="settings.revoke_all_button" type="submit" class="red"></button>
 		</form>
 
 		<h3 data-i18n="settings.tokens_title"></h3>
 		<p data-i18n="settings.tokens_text" class="label_info"><code data-i18n="settings.tokens_header_name" data-slot="code"></code><b data-i18n="settings.tokens_once" data-slot="b"></b></p>
-		<details id="token_create_details">
+		<details>
 			<summary data-i18n="settings.token_new_title"></summary>
 			<form id="f_token_create" action="api/v3/token" method="post">
 				<input type="hidden" name="email" id="i_token_new_email" value="" />
@@ -531,9 +523,8 @@
 		</details>
 	</section>
 
-
 	<!-- ===== À propos et contact ===== -->
-	<section class="panel" id="panel_apropos" hidden>
+	<section class="panel" id="panel_about" hidden>
 		<h2 data-i18n="settings.about_title"></h2>
 		<p data-i18n="settings.about_free"></p>
 		<p data-i18n="settings.about_open_source"><a data-i18n="settings.about_licence_name" data-slot="a" href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener"></a><a data-i18n="settings.about_repository" data-slot="a2" href="https://github.com/moncycle-app/backend-api-web-app" target="_blank" rel="noopener"></a></p>
@@ -574,9 +565,8 @@
 		<p class="form_msg" id="local_msg" role="status"></p>
 	</section>
 
-
 	<!-- ===== Tech 4 Fertility actualités: the latest news, from the news file (js/news.js); the entry shows only when there is one ===== -->
-	<section class="panel" id="panel_actualites" hidden>
+	<section class="panel" id="panel_news" hidden>
 		<h2 data-i18n="settings.news_title"></h2>
 		<h3 id="news_title"></h3>
 		<p id="news_text"></p>
@@ -585,9 +575,8 @@
 		</div>
 	</section>
 
-
 	<!-- ===== Supprimer mon compte ===== -->
-	<section class="panel" id="panel_suppression" hidden>
+	<section class="panel" id="panel_deletion" hidden>
 		<h2 data-i18n="settings.deletion_title" class="red"></h2>
 		<p data-i18n="settings.deletion_text" class="red"></p>
 		<form method="post" action="api/v3/account/deletion" id="f_suppr_user_account">
@@ -604,5 +593,4 @@
 	</section>
 
 </div>
-
 

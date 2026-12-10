@@ -13,15 +13,13 @@
 */
 import { t } from "../../../js/core/i18n.js";
 import { account_setting } from "../../../js/model/cycles.js";
-import { by_id } from "../../../js/core/dom.js";
+import { by_id, field } from "../../../js/core/dom.js";
 import { moncycle_store } from "../../../js/model/store.js";
-import { settings_confirmed_change, settings_form_say, settings_read, settings_state, settings_sync_later } from "../common.js";
+import { settings_confirmed_change, settings_form_say, settings_state, settings_sync_later } from "../common.js";
 
-/* ===========================================================================
-** 5c. CYCLES PAR E-MAIL: the automatic mail of each cycle, and who gets it
-** ======================================================================== */
+// Cycles by email: the automatic mail of each cycle, and who gets it
 
-// (the automatic mail is a form of affichage.js: settings_fill_settings)
+// (the automatic mail is a form of display.js: settings_fill_settings)
 export function settings_fill_notifications(account) {
 	by_id("i_notification_emails").value = account_setting(account, "notificationEmails") ?? "";
 }
@@ -30,7 +28,7 @@ export function settings_fill_notifications(account) {
 export function settings_setup_notifications() {
 	const form = by_id("form_notification_emails");
 	settings_confirmed_change(form, function () {
-		return {notificationEmails: settings_read(form, "notification_emails"), password: settings_read(form, "password")};
+		return {notificationEmails: field(form, "notification_emails"), password: field(form, "password")};
 	}, function (ret) {
 		form.elements["password"].value = "";
 		// the answer is the whole account: the screen and the copy of the timeline take it
@@ -42,7 +40,7 @@ export function settings_setup_notifications() {
 	}, function () {
 		// the server's limit on the number of addresses (server_info), as well as on the length (the field's maxlength)
 		const max = (settings_state.limits || {}).notificationEmailsMax;
-		const count = settings_read(form, "notification_emails").split(";").filter(function (address) { return address.trim() !== ""; }).length;
+		const count = field(form, "notification_emails").split(";").filter(function (address) { return address.trim() !== ""; }).length;
 		return max && count > max ? t("settings.notification_emails_too_many", {max: max}) : "";
 	});
 }

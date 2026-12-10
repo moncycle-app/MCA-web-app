@@ -66,7 +66,7 @@
 	--wash: var(--hatch-wash);
 }
 
-:is(.o_paused, .g.pink, .stamp_pause) {
+:is(.o_paused, .g.pink) {
 	--stamp: var(--pause);
 	--stamp-ink: var(--pause-ink);
 	--edge: var(--pause-edge);
@@ -93,7 +93,7 @@
 }
 
 /* the news: text from another site, drawn as text */
-.actu {
+.news {
 	box-sizing: border-box;
 	width: calc(100% - 16px);
 	max-width: 584px;
@@ -106,7 +106,7 @@
 	line-height: 1.35;
 }
 
-.actu .tag {
+.news .tag {
 	padding: 1px 7px;
 	border-radius: 999px;
 	background-color: var(--green);
@@ -118,19 +118,19 @@
 	vertical-align: 2px;
 }
 
-.actu .actu_title {
+.news .news_title {
 	display: block;
 	margin: 6px 0 2px;
 }
 
-.actu .actu_text {
+.news .news_text {
 	margin: 0 0 8px;
 	max-height: 10em;
 	overflow-y: auto;
 	color: var(--muted);
 }
 
-.actu button {
+.news button {
 	margin: 0 4px 0 0;
 }
 
@@ -269,7 +269,7 @@
 	color: var(--green-ink);
 }
 
-.title .nb_jours {
+.title .day_count {
 	color: var(--green-ink);
 	font-weight: 800;
 }
@@ -929,7 +929,7 @@
 	}
 
 	/* 6% of green on black does not show: the news keeps its light green box */
-	.actu {
+	.news {
 		border-color: color-mix(in srgb, var(--green) 45%, transparent);
 		background-color: color-mix(in srgb, var(--green) 16%, var(--bg));
 	}
@@ -949,8 +949,7 @@
 }
 
 /* --- the day form's popup and its leftovers -------------------------------------------------------------------------------- */
-#jour_form {
-	display: block;
+#day_form {
 	position: fixed;
 	top: 0;
 	bottom: 0;
@@ -969,8 +968,8 @@
 	margin: 0;
 }
 
-/* --- the day form (#jour_form): one card per part, a sticky header, chips for every choice --------------------------------------- */
-#jour_form {
+/* --- the day form (#day_form): one card per part, a sticky header, chips for every choice --------------------------------------- */
+#day_form {
 	max-width: 600px;
 	margin: auto;
 	padding: 0 12px;
@@ -978,13 +977,13 @@
 	line-height: 1.35;
 }
 
-#jour_form button {
+#day_form button {
 	padding: 5px 9px;
 	color: var(--jf-ink);
 }
 
 /* a small caps title per part ("Stamps", "Events"...) */
-#jour_form .categorie {
+#day_form .form_part {
 	display: block;
 	margin: 0 0 5px;
 	font-size: .72em;
@@ -994,7 +993,7 @@
 	color: var(--muted);
 }
 
-#jour_form_header {
+#day_form_header {
 	position: sticky;
 	top: 0;
 	z-index: 2;
@@ -1051,7 +1050,7 @@
 	animation: jf_toast_in .2s ease-out;
 }
 
-.jf_status #jour_form_saved {
+.jf_status #day_form_saved {
 	animation: jf_toast_in .2s ease-out, jf_toast_out .4s ease-in 1.6s forwards;
 }
 
@@ -1063,7 +1062,7 @@
 	to { opacity: 0; }
 }
 
-#jour_form_titre {
+#day_form_title {
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -1075,16 +1074,16 @@
 	letter-spacing: .02em;
 }
 
-#jour_form_titre .jf_date {
+#day_form_title .jf_date {
 	font-weight: 700;
 }
 
-#jour_form_titre .jf_weekday {
+#day_form_title .jf_weekday {
 	font-weight: 400;
 }
 
 /* the day of the cycle, as a badge after the date */
-#jour_form_titre .jf_day {
+#day_form_title .jf_day {
 	padding: 1px 8px;
 	border-radius: 999px;
 	background-color: color-mix(in srgb, var(--jf-accent) 16%, transparent);
@@ -1093,7 +1092,7 @@
 	font-weight: 700;
 }
 
-#jour_form #bulk_form {
+#day_form #bulk_form {
 	margin-top: 6px;
 	padding: 6px 10px;
 	border-radius: 8px;
@@ -1101,7 +1100,7 @@
 	font-size: .9em;
 }
 
-#jour_form #bulk_form #i_bulk_count {
+#day_form #bulk_form #i_bulk_count {
 	width: 50px;
 	text-align: center;
 }
@@ -1119,7 +1118,7 @@
 	background-color: var(--card);
 }
 
-#jour_form :is(input, textarea):focus {
+#day_form :is(input, textarea):focus {
 	border-color: var(--jf-ink);
 	box-shadow: 0 0 0 3px color-mix(in srgb, var(--jf-accent) 22%, transparent);
 }
@@ -1131,7 +1130,7 @@
 	gap: 6px;
 }
 
-#jour_form .go_color {
+#day_form .go_color {
 	--stamp: var(--neutral);
 	--stamp_fg: var(--ink);
 	position: relative;
@@ -1148,7 +1147,7 @@
 	transition: background-color .15s ease, color .15s ease, box-shadow .15s ease;
 }
 
-#jour_form .go_color input {
+#day_form .go_color input {
 	position: absolute;
 	inset: 0;
 	width: 100%;
@@ -1158,59 +1157,59 @@
 	cursor: pointer;
 }
 
-#jour_form .go_color_red {
+#day_form .go_color_red {
 	--stamp: var(--red);
 	--stamp_fg: var(--on-color);
 }
 
-#jour_form .go_color_green {
+#day_form .go_color_green {
 	--stamp: var(--green);
 	--stamp_fg: var(--on-color);
 }
 
-#jour_form .go_color_yellow {
+#day_form .go_color_yellow {
 	--stamp: var(--yellow);
 	--stamp_fg: var(--on-yellow);
 }
 
-#jour_form .go_color:has(input:checked) {
+#day_form .go_color:has(input:checked) {
 	background-color: var(--stamp);
 	border-color: var(--stamp);
 	color: var(--stamp_fg);
 	box-shadow: 0 0 0 2px var(--card), 0 0 0 3px color-mix(in srgb, var(--stamp) 60%, transparent);
 }
 
-#jour_form .go_color_empty:has(input:checked) {
+#day_form .go_color_empty:has(input:checked) {
 	background-color: var(--field);
 	color: inherit;
 }
 
-#jour_form .go_color:has(input:focus-visible) {
+#day_form .go_color:has(input:focus-visible) {
 	outline: 2px solid var(--jf-ink);
 	outline-offset: 3px;
 }
 
 /* the colour of the form follows the stamp chosen (no stamp: near black, near white in dark mode): ticked chips, events,
    buttons, focus. --jf-accent fills, --jf-accent-fg is the text on it, --jf-ink is a text or a line on a neutral background */
-#jour_form {
+#day_form {
 	--jf-accent: var(--ink);
 	--jf-accent-fg: var(--bg);
 	--jf-ink: var(--ink);
 }
 
-#jour_form:has(#go_red:checked) {
+#day_form:has(#go_red:checked) {
 	--jf-accent: var(--red);
 	--jf-accent-fg: var(--on-color);
 	--jf-ink: var(--red-ink);
 }
 
-#jour_form:has(#go_green:checked) {
+#day_form:has(#go_green:checked) {
 	--jf-accent: var(--green);
 	--jf-accent-fg: var(--on-color);
 	--jf-ink: var(--green-ink);
 }
 
-#jour_form:has(#go_yellow:checked) {
+#day_form:has(#go_yellow:checked) {
 	--jf-accent: var(--yellow);
 	--jf-accent-fg: var(--on-yellow);
 	--jf-ink: var(--yellow-ink);
@@ -1228,7 +1227,7 @@
 	margin-top: 8px;
 }
 
-#jour_form .jf_chips + .categorie {
+#day_form .jf_chips + .form_part {
 	margin-top: 12px;
 }
 
@@ -1293,7 +1292,7 @@
 
 #fc_score_holder {
 	position: sticky;
-	top: var(--jf-head, 84px); /* under #jour_form_header: js sets its height */
+	top: var(--jf-head, 84px); /* under #day_form_header: js sets its height */
 	z-index: 1;
 	margin: -8px -10px 8px;
 	padding: 8px 10px 6px;
@@ -1306,7 +1305,7 @@
 	column-gap: 12px;
 }
 
-#fc_score_holder .categorie {
+#fc_score_holder .form_part {
 	display: inline;
 }
 
@@ -1350,14 +1349,14 @@
 	font-size: .9em;
 }
 
-#jour_form #form_temp {
+#day_form #form_temp {
 	width: 6em;
 	font-size: 1.1em;
 	font-weight: 600;
 	font-variant-numeric: tabular-nums;
 }
 
-#jour_form #form_time_temp_taken {
+#day_form #form_time_temp_taken {
 	width: auto;
 	font-variant-numeric: tabular-nums;
 }
@@ -1374,7 +1373,7 @@
 	min-width: 0;
 }
 
-#jour_form .desc_add_toggle {
+#day_form .desc_add_toggle {
 	background-color: transparent;
 	border: 1px dashed color-mix(in srgb, var(--muted) 60%, transparent);
 	color: var(--muted);
@@ -1439,14 +1438,14 @@
 	flex: 1 1 auto;
 }
 
-#jour_form #ev_counter_start_nb {
+#day_form #ev_counter_start_nb {
 	width: 3.2em;
 	padding: 2px 4px;
 	text-align: center;
 }
 
 /* comment */
-#jour_form #from_com {
+#day_form #from_com {
 	display: block;
 	box-sizing: border-box;
 	width: 100%;
@@ -1455,7 +1454,7 @@
 	font-family: inherit;
 }
 
-#jour_form .label_info {
+#day_form .label_info {
 	display: block;
 	margin-top: 4px;
 	font-size: .75em;
@@ -1463,7 +1462,7 @@
 }
 
 /* the foot: when the day was saved, and its deletion */
-#jour_form_suppr_holder {
+#day_form_foot {
 	display: flex;
 	align-items: center;
 	gap: 10px;
@@ -1471,7 +1470,7 @@
 }
 
 /* the last save, left of the delete button: one line, never wrapped; when the room is short the label is cut with "…" and the date stays */
-#jour_form_last_write {
+#day_form_last_write {
 	flex: 1 1 0;
 	min-width: 0;
 	display: flex;
@@ -1481,31 +1480,31 @@
 	color: var(--muted);
 }
 
-#jour_form_last_write span {
+#day_form_last_write span {
 	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
 
-#jour_form_last_write b {
+#day_form_last_write b {
 	flex: none;
 }
 
 /* a .red button of common.css, in red whatever the stamp */
-#jour_form #day_form_delete {
+#day_form #day_form_delete {
 	flex: none;
 	color: var(--red-ink);
 	font-size: .7em;
 }
 
 @media (prefers-color-scheme: dark) {
-	#jour_form .go_color {
+	#day_form .go_color {
 		color: color-mix(in srgb, var(--stamp) 55%, var(--ink));
 	}
 }
 
 /* --- what starts hidden or sized, from the markup (the script shows and hides them) --------------------------------------------- */
-:where([data-screen="timeline"]) :is(#actu, #sync_status, #recap, #timeline, #jour_form, #jour_form_saving, #jour_form_saved, #jour_form_unsent, #jour_form_conflict, #bulk_form, #desc_add_form_sensation, #desc_add_form_observation, #desc_category_other) {
+:where([data-screen="timeline"]) :is(#news, #sync_status, #recap, #timeline, #day_form, #day_form_saving, #day_form_saved, #day_form_unsent, #day_form_conflict, #bulk_form, #desc_add_form_sensation, #desc_add_form_observation, #desc_category_other) {
 	display: none;
 }
 
@@ -1795,7 +1794,7 @@ textarea.cycle_comment:hover:not(:read-only) {
 
 /* the heading of a cycle with days left to fill in: their number in the yellow of a day to fill in (the stamp's own, bright: the words
 ** beside it say what it is, the colour is no more than a cue) */
-.title .nb_jours.nb_to_fill {
+.title .day_count.nb_to_fill {
 	color: var(--yellow);
 }
 

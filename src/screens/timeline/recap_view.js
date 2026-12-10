@@ -14,7 +14,7 @@
 import * as dates from "../../js/model/dates.js";
 import { t, t_map } from "../../js/core/i18n.js";
 import { el } from "../../js/core/dom.js";
-import { cycle_heading_node, cycle_option, cycle_title_click, nfp_method_at } from "./cycle_view.js";
+import { cycle_heading_node, cycle_option, cycle_title_click, method_at } from "./cycle_view.js";
 import { open_menu } from "./day_form.js";
 import { state } from "./state.js";
 
@@ -53,10 +53,8 @@ export function day_timeline2recap(j) {
 	if (state.stamp_class[stamp_code]) color = state.stamp_class[stamp_code];
 	let middle_glyph = baby ? t_map("timeline.stamp_glyph")["BB"] : "";
 	let bottom_glyph = j.union_sex ? t("timeline.union") : "";
-	if (j.err && j.err.includes("no data")) middle_glyph = t("timeline.to_fill_in_glyph");
 	// the type of the day's cycle
-	const nfp_method = nfp_method_at(dates.str(o_date));
-	const fc_method = nfp_method==3 || nfp_method==4;
+	const fc_method = method_at(dates.str(o_date)).fc;
 	// the flow goes in the square, unless the baby is there: then it goes with the letters
 	let flow = fc_method && j.fc_score ? j.fc_flow ?? "" : "";
 	if (middle_glyph == "") {
@@ -74,7 +72,7 @@ export function day_timeline2recap(j) {
 	}
 	if (middle_glyph=="" && j.stamp=="") middle_glyph = t("timeline.to_fill_in_glyph");
 	day_timeline.append(el("span", {class: "s", text: j.is_peak ? t("timeline.peak_mucus") : ""}));
-	if (nfp_method==1 || nfp_method==2) day_timeline.append(el("span", {class: "n"}));
+	if (!fc_method) day_timeline.append(el("span", {class: "n"}));
 	day_timeline.append(el("span", {class: `g ${color}`, text: middle_glyph}));
 	if (fc_method && !j.observation_paused && !j.day_not_observed && j.fc_score){
 		const sensation = j.fc_sensation ?? "";
@@ -101,7 +99,7 @@ export function description_cell(descriptions) {
 		...names_of(2).map(name => el("b", {class: "o_sens", text: name})),
 		...names_of(0).map(name => el("s", {class: "o_other", title: t("timeline.desc_legacy_title"), text: name})),
 	];
-	let cell = el("span", {class: "o pas_fc pas_fc_temp"});
+	let cell = el("span", {class: "o not_fc not_fc_temp"});
 	parts.forEach((part, i) => {
 		if (i > 0) cell.append(document.createTextNode(", "));
 		cell.append(part);

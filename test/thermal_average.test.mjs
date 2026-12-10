@@ -207,7 +207,7 @@ beforeEach(() => {
 	localStorage.clear();
 	reset_state();
 	i18n.use_catalog(catalog("en"), "en");
-	state.constante = {};
+	state.account = {};
 	store.account = account();
 });
 
@@ -303,7 +303,7 @@ test("chart: a day marked not observed has no point and does not count", () => {
 test("chart: a pause ends the cycle, the days after it count for nothing", () => {
 	fake_page();
 	show(true);
-	state.constante = { all_cycles_1st_day: ["2026-05-01"], all_observation_paused_dates: ["2026-05-04"] };
+	state.account = { allCyclesFirstDay: ["2026-05-01"], allObservationPausedDates: ["2026-05-04"] };
 	load_cycle("2026-05-01", "2026-05-01", [36.2, 36.3, 36.4, 36.5, 36.9, 37.0, 37.1]);
 	const chart = fake_chart("2026-05-01");
 	chart_view.graph_update("2026-05-01");

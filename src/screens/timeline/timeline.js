@@ -19,12 +19,12 @@ import * as dates from "../../js/model/dates.js";
 import { t, t_map } from "../../js/core/i18n.js";
 import { by_id, delegate, display, el, show } from "../../js/core/dom.js";
 import { blank_day, day_from_api } from "../../js/model/day.js";
-import { constante_from_api, cycle_line_length, cycle_of, cycle_span, structure_of } from "../../js/model/cycles.js";
+import { cycle_line_length, cycle_of, cycle_span, structure_of } from "../../js/model/cycles.js";
 import { description_from_api } from "../../js/model/descriptions.js";
 import { bind_desc_add_forms, bulk_show_hide, bulk_submit_menu, close_menu, fc_note2form, go_blank_or_empty, open_menu, refresh_day, submit_menu, delete_day } from "./day_form.js";
 import { cycle2graph, graph_preparation_data, graph_update } from "./chart_view.js";
 import { cycle2recap, day_timeline2recap } from "./recap_view.js";
-import { close_cycle_options, cycle2timeline, day_timeline2timeline, new_cycle_form, has_temperature_at, hide_method_parts, draw_peak_marks } from "./cycle_view.js";
+import { close_cycle_options, cycle2timeline, day_timeline2timeline, new_cycle_form, hide_method_parts, draw_peak_marks, method_at } from "./cycle_view.js";
 import { cycle_failed, note_editing, refresh_cycle_notes, setup_cycle_actions, show_cycle_has_content } from "./cycle_actions.js";
 import { state, reset_state } from "./state.js";
 
@@ -35,15 +35,9 @@ function export_failed_text(failure) {
 	return t("timeline.export_failed", {reason: reasons[code] || (failure.status === 0 ? reasons.network : reasons.refused)});
 }
 
-
-
-/* -----------------------------------------------------------------------
-** START
-**
-** The page is drawn from the local copy (js/store.js) at once, when there is one, and the sync
-** that follows brings what changed elsewhere. A change of the user is applied to the copy first,
-** then sent: the page shows an error when the server could not take it.
-** ====================================================================== */
+// The page is drawn from the local copy (js/store.js) at once, when there is one, and the sync
+// that follows brings what changed elsewhere. A change of the user is applied to the copy first,
+// then sent: the page shows an error when the server could not take it.
 // What lives as long as the screen: the store's listeners (each gives back its way to stop). The handlers on the window and the document
 // end with the screen's signal.
 let stop_listening = [];
@@ -71,20 +65,20 @@ function start_timeline(ctx) {
 		if (event.key === "Escape" && state.cycle_title_opened !== null) close_cycle_options();
 	}, {signal});
 	by_id("load_cycle").addEventListener("click", load_cycle);
-	by_id("jour_form_close").addEventListener("click", close_menu);
-	by_id("jour_form_submit").addEventListener("click", submit_menu);
-	by_id("jour_form_next").addEventListener("click", open_menu);
-	by_id("jour_form_prev").addEventListener("click", open_menu);
+	by_id("day_form_close").addEventListener("click", close_menu);
+	by_id("day_form_submit").addEventListener("click", submit_menu);
+	by_id("day_form_next").addEventListener("click", open_menu);
+	by_id("day_form_prev").addEventListener("click", open_menu);
 	by_id("bulk_but_submit").addEventListener("click", bulk_submit_menu);
-	by_id("jour_form_bulk_but").addEventListener("click", bulk_show_hide);
-	document.querySelectorAll("#jour_form #form_data input:not(.desc_add_input), #jour_form textarea").forEach(function (field) {
+	by_id("day_form_bulk_but").addEventListener("click", bulk_show_hide);
+	document.querySelectorAll("#day_form #form_data input:not(.desc_add_input), #day_form textarea").forEach(function (field) {
 		field.addEventListener("change", submit_menu);
 	});
 	by_id("form_fc").addEventListener("keyup", fc_note2form);
 	by_id("day_form_delete").addEventListener("click", delete_day);
 	// the FertilityCare note sticks just under the day form's header, whose height changes (a wrapped line, the bulk form)
-	const header_size = new ResizeObserver(() => by_id("jour_form").style.setProperty("--jf-head", by_id("jour_form_header").offsetHeight + "px"));
-	header_size.observe(by_id("jour_form_header"));
+	const header_size = new ResizeObserver(() => by_id("day_form").style.setProperty("--jf-head", by_id("day_form_header").offsetHeight + "px"));
+	header_size.observe(by_id("day_form_header"));
 	signal.addEventListener("abort", () => header_size.disconnect());
 	delegate(by_id("sync_status"), "click", "#sync_retry", function () { moncycle_store.sync().catch(function () { }); });
 	delegate(by_id("sync_status"), "click", "#sync_dismiss", moncycle_store.dismiss_error);
@@ -114,7 +108,7 @@ function start_timeline(ctx) {
 	// another tab wrote its copy: nothing to do. It logged out, or logged in as someone else: leave.
 	window.addEventListener("storage", function (event) {
 		if (event.key !== null && event.key != "auth") return;
-		if (device.keep.getItem("auth") != state.constante.no_user_account) location.reload();
+		if (device.keep.getItem("auth") != state.account.userId) location.reload();
 	}, {signal});
 	if (moncycle_store.account) show_account();
 	show_conflicts();
@@ -129,10 +123,10 @@ export function show_conflicts() {
 	by_id("conflicts_text").textContent = [days ? t("timeline.conflicts_text", {count: days}) : "", cycles ? t("timeline.conflicts_cycles_text", {count: cycles}) : ""].filter((text) => text).join(" ");
 	show(signal, count > 0);
 	const open_conflict = state.menu_opened_date !== null && !!moncycle_store.conflicts[state.menu_opened_date];
-	display(by_id("jour_form_conflict"), open_conflict);
+	display(by_id("day_form_conflict"), open_conflict);
 	if (open_conflict) {
-		display(by_id("jour_form_saving"), false);
-		display(by_id("jour_form_unsent"), false);
+		display(by_id("day_form_saving"), false);
+		display(by_id("day_form_unsent"), false);
 	}
 }
 
@@ -156,24 +150,24 @@ export const screen = {
 
 // what decides how the cycles are laid out: when it changes in the copy, they have to be drawn again
 // The copy holds the account: draw the page header and the cycles from it.
-export function show_account() {
+function show_account() {
 	show_header();
 	state.structure = structure_of(moncycle_store.account, moncycle_store.cycles);
-	state.cycle_columns = cycle_line_length(state.constante.all_cycles_1st_day, state.constante.all_observation_paused_dates);
+	state.cycle_columns = cycle_line_length(state.account.allCyclesFirstDay, state.account.allObservationPausedDates);
 	document.documentElement.style.setProperty("--cycle-cols", state.cycle_columns);
-	if (state.cycle_cursor == 0) remplir_page_de_cycle();
+	if (state.cycle_cursor == 0) fill_page();
 }
 
-export function show_header() {
-	state.constante = constante_from_api(moncycle_store.account);
-	state.timeline_asc = state.constante.timeline_asc;
-	document.documentElement.classList.toggle("no_day_color", !state.constante.day_background_color);
+function show_header() {
+	state.account = {...moncycle_store.account};
+	state.timeline_asc = moncycle_store.setting("timelineAscending");
+	document.documentElement.classList.toggle("no_day_color", !moncycle_store.setting("dayBackgroundColor"));
 	state.description = moncycle_store.all_descriptions().map(description_from_api);
-	document.title = t("timeline.page_title", {name: state.constante.nickname});
+	document.title = t("timeline.page_title", {name: state.account.nickname});
 	// the name is free text
-	by_id("name").textContent = state.constante.nickname;
-	charger_actu();
-	document.querySelectorAll(".main_button").forEach(function (button) { button.style.display = "inline-block"; });
+	by_id("name").textContent = state.account.nickname;
+	load_news();
+	document.querySelectorAll(".main_button").forEach(function (button) { button.hidden = false; });
 	display(by_id("load_cycle"), !state.timeline_asc);
 }
 
@@ -224,17 +218,17 @@ export function day_sent(detail) {
 	if (state.menu_opened_date === null || moncycle_store.pending[state.menu_opened_date]) return;
 	// the bulk form saves the days before the open one: nothing of the open day is waiting once the queue is empty
 	if (detail.date != state.menu_opened_date && Object.keys(moncycle_store.pending).length > 0) return;
-	display(by_id("jour_form_saving"), false);
-	display(by_id("jour_form_unsent"), false);
-	display(by_id("jour_form_saved"), true);
+	display(by_id("day_form_saving"), false);
+	display(by_id("day_form_unsent"), false);
+	display(by_id("day_form_saved"), true);
 }
 
 export function day_failed(detail) {
 	// the write would have deleted a cycle that has a note (written elsewhere meanwhile): the user deletes the cycle from its options
 	if (detail.code === "cycle_has_content" && detail.cycle) show_cycle_has_content(detail.cycle);
 	if (detail.date != state.menu_opened_date && Object.keys(moncycle_store.pending).length > 0) return;
-	display(by_id("jour_form_saving"), false);
-	display(by_id("jour_form_unsent"), false);
+	display(by_id("day_form_saving"), false);
+	display(by_id("day_form_unsent"), false);
 }
 
 // The bar at the bottom of the page, and the indicator of the day form. Silent unless something needs the user.
@@ -257,8 +251,8 @@ export function show_sync_status(status) {
 		else bar.append(el("button", {type: "button", id: "sync_retry", text: t("timeline.sync_retry")}));
 	}
 	let unsent = status.pending > 0 && status.error && status.error.kind != "rejected";
-	if (unsent) display(by_id("jour_form_saving"), false);
-	display(by_id("jour_form_unsent"), !!(unsent && state.menu_opened_date !== null && moncycle_store.pending[state.menu_opened_date]));
+	if (unsent) display(by_id("day_form_saving"), false);
+	display(by_id("day_form_unsent"), !!(unsent && state.menu_opened_date !== null && moncycle_store.pending[state.menu_opened_date]));
 	show_conflicts();
 }
 
@@ -268,7 +262,7 @@ function page_height() {
 	return Math.max(document.body.scrollHeight, page.scrollHeight, document.body.offsetHeight, page.offsetHeight, page.clientHeight);
 }
 
-export function mini_maxi_switch() {
+function mini_maxi_switch() {
 	if (state.mini_maxi=="maxi"){
 		display(by_id("timeline"), false);
 		display(by_id("recap"), true);
@@ -283,14 +277,14 @@ export function mini_maxi_switch() {
 		state.mini_maxi="maxi";
 		device.storage.setItem("mini_maxi", "maxi");
 	}
-	if (state.cycle_cursor == 0) remplir_page_de_cycle();
-	if (state.timeline_asc && page_height()<=document.documentElement.clientHeight) remplir_page_de_cycle();
+	if (state.cycle_cursor == 0) fill_page();
+	if (state.timeline_asc && page_height()<=document.documentElement.clientHeight) fill_page();
 }
 
-export function remplir_page_de_cycle() {
-	if (!state.constante || !state.constante.all_cycles_1st_day) return;
+function fill_page() {
+	if (!state.account || !state.account.allCyclesFirstDay) return;
 	if (state.timeline_asc) {
-		while (document.documentElement.clientHeight == page_height() && state.cycle_cursor < state.constante.all_cycles_1st_day.length) {
+		while (document.documentElement.clientHeight == page_height() && state.cycle_cursor < state.account.allCyclesFirstDay.length) {
 			load_cycle();
 		}
 		load_cycle();
@@ -299,37 +293,37 @@ export function remplir_page_de_cycle() {
 	else load_cycle();
 }
 
-export function charger_actu() {
+function load_news() {
 	let url = moncycle_store.account ? moncycle_store.account.newsUrl : null;
 	if (!url || state.news_requested) return;
 	state.news_requested = true;
 	moncycle_news.load(url).then(function (item) {
-		if (item) show_actu(item);
+		if (item) show_news(item);
 	});
 }
 
-export function show_actu(item) {
+function show_news(item) {
 	if (device.storage.getItem("actu_hidden") === item.url) return;
-	by_id("actu_title").textContent = item.title;
-	by_id("actu_text").textContent = item.description;
-	by_id("lire_actu").onclick = function () {
+	by_id("news_title").textContent = item.title;
+	by_id("news_text").textContent = item.description;
+	by_id("news_read").onclick = function () {
 		window.open(item.url, "_blank", "noopener,noreferrer");
 	};
-	by_id("fermer_actu").onclick = function () {
+	by_id("news_close").onclick = function () {
 		device.storage.setItem("actu_hidden", item.url);
-		display(by_id("actu"), false);
+		display(by_id("news"), false);
 	};
-	display(by_id("actu"), true);
+	display(by_id("news"), true);
 }
 
 export function load_cycle() {
-	if (state.cycle_cursor >= state.constante.all_cycles_1st_day.length) {
+	if (state.cycle_cursor >= state.account.allCyclesFirstDay.length) {
 		new_cycle_form();
 		return;
 	}
 	let c = state.cycle_cursor;
 	state.cycle_cursor += 1;
-	const span = cycle_span(state.constante.all_cycles_1st_day, state.constante.all_observation_paused_dates, c);
+	const span = cycle_span(state.account.allCyclesFirstDay, state.account.allObservationPausedDates, c);
 	let cycle_start = span.start;
 	let end_date = span.end_date;
 	let date_cycle = span.start_date;
@@ -362,7 +356,7 @@ export function load_cycle() {
 	draw_peak_marks();
 	graph_preparation_data(dates_data_holder);
 	// the curve of a cycle that records temperature (its own type)
-	if (has_temperature_at(cycle_start)) cycle2graph(cycle_start);
+	if (method_at(cycle_start).temperature) cycle2graph(cycle_start);
 	if (paused_form && !state.timeline_asc) new_cycle_form(false);
 }
 

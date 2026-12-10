@@ -160,10 +160,10 @@ function set_thermal_line(chart, id) {
 // Whether `date` is a day of the cycle that starts on `cycle`, as the timeline draws it (cycle_span: a pause ends the cycle, the days after it up
 // to the next start belong to no cycle). A cycle the account does not list is left as it is.
 function in_cycle(cycle, date) {
-	const starts = state.constante.all_cycles_1st_day || [];
+	const starts = state.account.allCyclesFirstDay || [];
 	const index = starts.indexOf(cycle);
 	if (index < 0) return true;
-	const span = cycle_span(starts, state.constante.all_observation_paused_dates || [], index);
+	const span = cycle_span(starts, state.account.allObservationPausedDates || [], index);
 	return date >= cycle && date <= dates.str(span.end_date);
 }
 

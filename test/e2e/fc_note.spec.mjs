@@ -45,7 +45,7 @@ test("a note typed in the form is saved, ticks its boxes, and another change of 
 	await note.fill("6BC X1");
 	await note.blur();
 	await expect(page.locator("#fc_msg")).toHaveClass(/green/);
-	await expect(page.locator("#jour_form_saved")).toBeVisible();
+	await expect(page.locator("#day_form_saved")).toBeVisible();
 	await expect(page.locator("#fc_6")).toBeChecked();
 	await expect(page.locator("#fc_c")).toBeChecked();
 	await expect(page.locator("#fc_b")).not.toBeChecked();   // this B is a letter of the mucus
@@ -88,7 +88,7 @@ test("a copy of the previous schema with the old note is dropped, and the day is
 	await open_today(signed_in);
 	await page.locator("#form_fc").fill("MB");
 	await page.locator("#form_fc").blur();
-	await expect(page.locator("#jour_form_saved")).toBeVisible();
+	await expect(page.locator("#day_form_saved")).toBeVisible();
 	await page.evaluate((date) => {
 		const key = "data_day_" + date;
 		localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)), codifiedBleedingObservation: "VLB", codifiedMucusObservation: "KL" }));
@@ -230,7 +230,7 @@ for (const width of [375, 320]) {
 			await open_today(signed_in);
 			const note = page.locator("#form_fc");
 			const message = page.locator("#fc_msg");
-			const label = page.locator("#fc_score_holder .categorie");
+			const label = page.locator("#fc_score_holder .form_part");
 			const empty = await note.boundingBox();
 			const check_state = async (typed, css, words) => {
 				await note.fill(typed);
