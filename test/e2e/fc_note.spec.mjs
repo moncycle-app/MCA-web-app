@@ -260,8 +260,8 @@ for (const width of [375, 320]) {
 				expect(await message.evaluate((box) => box.scrollWidth <= box.clientWidth)).toBe(true);
 			};
 			await check_state("B 2", /green/, "syntaxe valide");
-			await check_state("B 2XXXX", /red/, "non enregistré, syntaxe incorrecte");
-			await check_state("H M", /yellow/, "enregistré, syntaxe incorrecte");
+			await check_state("B 2XXXX", /red/, "non enregistré, à corriger");
+			await check_state("H M", /yellow/, "enregistré, à revoir");
 			await page.screenshot({ path: `test-results/fc_msg_${width}.png` });
 			await check_state("6C", /green/, "syntaxe valide");
 		});

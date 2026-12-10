@@ -52,29 +52,24 @@ export function show_form_parts(date) {
 	});
 }
 
-// The heading of a cycle. A cycle with every day filled in: "Cycle du 3 mars au 29 mars de 27j", its length in green; with days left to fill
-// in: "Cycle du 3 mars au 29 mars – 4j à renseigner", their number in the yellow of a day to fill in. The cycle under way ends "à auj." (today).
-// `view` is "timeline" or "recap" (the compact view has its own words). What it is drawn from is kept on it: a day that changes draws it again
+// The heading of a cycle. A cycle with every day filled in: "Cycle du 3 mars au 29 mars · 27j", its length in green; with days left to fill
+// in: "Cycle du 3 mars au 29 mars · 4j à renseigner", their number in the yellow of a day to fill in. The cycle under way ends "à auj." (today).
+// `view` is "timeline" or "recap" (the same words in both). What it is drawn from is kept on it: a day that changes draws it again
 // (refresh_cycle_heading).
 export function cycle_heading_node(tag, attrs, view, start, end, nb) {
 	const heading = el(tag, Object.assign({}, attrs, {"data-start": start, "data-end": end, "data-nb": String(nb), "data-view": view}));
 	fill_cycle_heading(heading);
 	return heading;
 }
-const HEADING_KEYS = {
-	timeline: {filled: "timeline.cycle_title", to_fill: "timeline.cycle_title_to_fill", end: "timeline.cycle_title_end", today: "timeline.cycle_title_end_today"},
-	recap: {filled: "timeline.cycle_title_recap", to_fill: "timeline.cycle_title_recap_to_fill", end: "timeline.cycle_title_recap_end", today: "timeline.cycle_title_recap_end_today"},
-};
 function fill_cycle_heading(heading) {
-	const {start, end, nb, view} = heading.dataset;
-	const keys = HEADING_KEYS[view] || HEADING_KEYS.timeline;
+	const {start, end, nb} = heading.dataset;
 	const stats = cycle_stats(moncycle_store.days, start, end, method_at(start));
 	// the cycle under way: it ends today, and no pause closed it
 	const ongoing = end == dates.str(dates.now()) && !stats.kinds.paused;
 	const left = stats.kinds.to_fill;
-	const end_span = el("span", {class: "cycle_fin", text: t(ongoing ? keys.today : keys.end, {end: date_compact(dates.parse(end), false)})});
+	const end_span = el("span", {class: "cycle_fin", text: t(ongoing ? "timeline.cycle_title_end_today" : "timeline.cycle_title_end", {end: date_compact(dates.parse(end), false)})});
 	const nb_span = el("span", {class: left ? "day_count nb_to_fill" : "day_count", text: String(left || nb)});
-	heading.replaceChildren(t_node(left ? keys.to_fill : keys.filled, {start: date_compact(dates.parse(start), false), end: end_span, nb: nb_span}));
+	heading.replaceChildren(t_node(left ? "timeline.cycle_title_to_fill" : "timeline.cycle_title", {start: date_compact(dates.parse(start), false), end: end_span, nb: nb_span}));
 }
 // The headings of the cycle that starts on `start`, drawn again from the copy (a day of it changed)
 export function refresh_cycle_heading(start) {
@@ -420,8 +415,10 @@ export function day_timeline2timeline(j) {
 			pos.classList.add("j_ar");
 			return with_body(day_timeline);
 		}
-		day_timeline.append(el("span", {class: "s", text: j.is_peak ? t("timeline.peak_mucus") : ""}));
-		day_timeline.append(el("span", {class: "n"}));
+		// the peak mark and the count after it sit against the square, before the note and the keywords; the union comes after the note
+		day_timeline.querySelector(".g").after(
+			el("span", {class: "s", text: j.is_peak ? t("timeline.peak_mucus") : ""}),
+			el("span", {class: "n"}));
 		day_timeline.append(el("span", {class: "u", text: j.union_sex ? t("timeline.union") : ""}));
 		if (!j.day_not_observed) {
 			day_timeline.append(description_cell(j.description));
