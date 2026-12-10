@@ -1,6 +1,6 @@
 // The FertilityCare note against the server: what is typed is taken, comes back in its fields and in the same text, and a day read can be sent back.
 import { test, expect, API, today, open_today } from "./fixtures.mjs";
-import { fc_score_to_codified, fc_score_from_api, fc_note_from_boxes, fc_boxes_unticked_by } from "../../src/js/model/fc_notation.js";
+import { fc_score_to_codified, fc_score_from_api, fc_note_from_boxes } from "../../src/js/model/fc_notation.js";
 
 const NOTES = ["H AP", "MB", "VLB 4 X1", "LB", "L", "L 10KL AD", "10KL AD", "0 AD", "2W X1", "10DL", "10SL X2", "6CP X3", "PY AD", "6BC X1", "B", "LAP", "RAP"];
 const FIELDS = ["codifiedBleedingObservation", "codifiedBleedingBrown", "codifiedMucusSensation", "codifiedMucusObservation", "codifiedNumberObservations", "codifiedPainObservations"];
@@ -58,7 +58,7 @@ test("a note typed in the form is saved, ticks its boxes, and another change of 
 	await expect.poll(async () => (await stored()).codifiedBleedingBrown).toBe(true);
 	await expect(page.locator("#fc_vl")).toBeChecked();
 	await expect(page.locator("#fc_b")).toBeChecked();
-	expect((await stored()).codifiedBleedingObservation).toBe("VL");
+	expect((await stored()).codifiedBleedingObservation).toEqual(["VL"]);
 	expect((await stored()).codifiedMucusObservation).toEqual([]);
 	await expect(page.locator(`#o-${today()} .note_red`).first()).toBeAttached();
 });
@@ -69,7 +69,7 @@ test("the box of the letter L alone is a letter, not a flow, and a brown bleedin
 	const stored = async () => (await (await account.request.get(`${API}/api/v3/day/${today()}`, { headers: account.auth })).json()).data;
 	await page.locator("#fc_l").check();
 	await expect.poll(async () => (await stored()).codifiedMucusObservation).toEqual(["L"]);
-	expect((await stored()).codifiedBleedingObservation).toBe(null);
+	expect((await stored()).codifiedBleedingObservation).toEqual([]);
 	await page.reload();
 	await open_today(page);
 	await expect(page.locator("#fc_l")).toBeChecked();
@@ -112,6 +112,9 @@ test("the recap reads the fields: the flow in the square, the stretch and the le
 	};
 	await shows("L 10KL AD", "L", "10", "KL");
 	await shows("VLB 4 X1", "VL", "4", "");
+	await shows("H M", "HM", "", "");
+	await shows("VH H M", "*", "", "");   // too many to fit the square
+	await shows("2 4 X1", "👋", "*", "");
 	await shows("0 AD", "👋", "0", "");
 	await shows("LAP", "👋", "", "");
 	await shows("10DL", "👋", "10", "DL");
@@ -119,52 +122,61 @@ test("the recap reads the fields: the flow in the square, the stretch and the le
 	await expect(page.locator(`#o-${today()} .note_red`)).toHaveCount(0);   // a letter B is not the bleeding
 });
 
-test("a note that is not valid is not saved, and the rest of the form is", async ({ page, signed_in, account }) => {
+test("a note with something that is no code is not saved (red), and the rest of the form is", async ({ page, signed_in, account }) => {
 	await fertility_care(account);
 	await open_today(signed_in);
 	const note = page.locator("#form_fc");
 	const stored = async () => (await (await account.request.get(`${API}/api/v3/day/${today()}`, { headers: account.auth })).json()).data;
 	await note.fill("H 10KL");
 	await note.blur();
-	await expect.poll(async () => (await stored()).codifiedBleedingObservation).toBe("H");
-	await note.fill("HM 6C");
+	await expect.poll(async () => (await stored()).codifiedBleedingObservation).toEqual(["H"]);
+	await note.fill("H 4C X3 APQS");
 	await note.blur();
 	await expect(page.locator("#fc_msg")).toHaveClass(/red/);
+	await expect(page.locator("#fc_errors .fc_err_warning")).toHaveCount(0);
 	await page.locator("#from_com").fill("kept");
 	await page.locator("#from_com").blur();
 	await expect.poll(async () => (await stored()).comment).toBe("kept");
-	await expect(note).toHaveValue("HM 6C");   // still there to correct
+	await expect(note).toHaveValue("H 4C X3 APQS");   // still there to correct
 	const day = await stored();
-	expect([day.codifiedBleedingObservation, day.codifiedMucusSensation, day.codifiedMucusObservation]).toEqual(["H", "10", ["K", "L"]]);
+	expect([day.codifiedBleedingObservation, day.codifiedMucusSensation, day.codifiedMucusObservation]).toEqual([["H"], ["10"], ["K", "L"]]);
 });
 
-test("in the boxes a part holds one code, brown and the letters several", async ({ page, signed_in, account }) => {
+test("a note that breaks the notation but holds only codes is saved all the same (yellow)", async ({ page, signed_in, account }) => {
 	await fertility_care(account);
 	await open_today(signed_in);
-	await page.locator("label[for=fc_h]").click();
-	await page.locator("label[for=fc_b]").click();
-	await page.locator("label[for=fc_m]").click();
-	await expect(page.locator("#fc_h")).not.toBeChecked();
-	await page.locator("label[for=fc_10]").click();
-	await page.locator("label[for=fc_10dl]").click();
-	await expect(page.locator("#fc_10")).not.toBeChecked();
-	await page.locator("label[for=fc_x1]").click();
-	await page.locator("label[for=fc_ad]").click();
-	await page.locator("label[for=fc_ap]").click();
-	await page.locator("label[for=fc_lap]").click();
-	await page.locator("label[for=fc_c]").click();
-	await page.locator("label[for=fc_k]").click();
-	await expect(page.locator("#form_fc")).toHaveValue("MB 10DLCK AD LAP");
-	await expect(page.locator("#fc_msg")).toHaveClass(/green/);
+	const note = page.locator("#form_fc");
+	const stored = async () => (await (await account.request.get(`${API}/api/v3/day/${today()}`, { headers: account.auth })).json()).data;
+	await note.fill("X1 HM 4 10DL AP LAP");
+	await note.blur();
+	await expect(page.locator("#fc_msg")).toHaveClass(/yellow/);
+	await expect(page.locator("#fc_errors .fc_err_warning").first()).toBeVisible();
+	await expect(page.locator("#day_form_saved")).toBeVisible();
+	await expect.poll(async () => (await stored()).codifiedBleedingObservation).toEqual(["H", "M"]);
+	const day = await stored();
+	expect([day.codifiedMucusSensation, day.codifiedNumberObservations, day.codifiedPainObservations]).toEqual([["4", "10DL"], ["X1"], ["AP", "LAP"]]);
+	await page.reload();
+	await open_today(page);
+	await expect(page.locator("#fc_msg")).toHaveClass(/yellow/);
+});
+
+test("in the boxes every part holds as many codes as ticked", async ({ page, signed_in, account }) => {
+	await fertility_care(account);
+	await open_today(signed_in);
+	for (const box of ["fc_h", "fc_b", "fc_m", "fc_10", "fc_10dl", "fc_x1", "fc_ad", "fc_ap", "fc_lap", "fc_c", "fc_k"]) await page.locator(`label[for=${box}]`).click();
+	for (const box of ["fc_h", "fc_m", "fc_10", "fc_10dl", "fc_x1", "fc_ad", "fc_ap", "fc_lap"]) await expect(page.locator("#" + box)).toBeChecked();
+	await expect(page.locator("#form_fc")).toHaveValue("HMB 1010DLCK X1AD APLAP");
+	await expect(page.locator("#fc_msg")).toHaveClass(/yellow/);
 	const day = async () => (await (await account.request.get(`${API}/api/v3/day/${today()}`, { headers: account.auth })).json()).data;
-	await expect.poll(async () => (await day()).codifiedPainObservations).toBe("LAP");
+	await expect.poll(async () => (await day()).codifiedPainObservations).toEqual(["AP", "LAP"]);
 	expect((await day()).codifiedMucusObservation).toEqual(["C", "K"]);
+	expect((await day()).codifiedBleedingObservation).toEqual(["H", "M"]);
 });
 
 test("a B beside a flow is brown: its box is ticked and the day says so", async ({ page, signed_in, account }) => {
 	await fertility_care(account);
 	const url = `${API}/api/v3/day/${today()}`;
-	await account.request.post(url, { headers: account.auth, data: { codifiedBleedingObservation: "H", codifiedMucusObservation: ["B"], lastWriteClientUtc: new Date().toISOString() } });
+	await account.request.post(url, { headers: account.auth, data: { codifiedBleedingObservation: ["H"], codifiedMucusObservation: ["B"], lastWriteClientUtc: new Date().toISOString() } });
 	await open_today(signed_in);
 	await expect(page.locator("#form_fc")).toHaveValue("H B");
 	await expect(page.locator("#fc_b")).toBeChecked();
@@ -205,7 +217,7 @@ test("a walk through the boxes: at each step the page and the server agree, and 
 		seed = (seed * 1664525 + 1013904223) % 4294967296;
 		const box = boxes[seed % boxes.length];
 		await page.locator(`label[for=${box}]`).click();
-		ticked = ticked.includes(box) ? ticked.filter((other) => other !== box) : [...ticked.filter((other) => !fc_boxes_unticked_by(box).includes(other)), box];
+		ticked = ticked.includes(box) ? ticked.filter((other) => other !== box) : [...ticked, box];
 		const expected = fc_note_from_boxes(ticked, "");
 		await expect(page.locator("#form_fc"), `step ${step} ${box}`).toHaveValue(expected);
 		await expect.poll(note_of, { message: `step ${step} ${box}` }).toBe(expected);
@@ -248,7 +260,8 @@ for (const width of [375, 320]) {
 				expect(await message.evaluate((box) => box.scrollWidth <= box.clientWidth)).toBe(true);
 			};
 			await check_state("B 2", /green/, "syntaxe valide");
-			await check_state("B 2XXXX", /red/, "note non enregistrée");
+			await check_state("B 2XXXX", /red/, "non enregistré, syntaxe incorrecte");
+			await check_state("H M", /yellow/, "enregistré, syntaxe incorrecte");
 			await page.screenshot({ path: `test-results/fc_msg_${width}.png` });
 			await check_state("6C", /green/, "syntaxe valide");
 		});

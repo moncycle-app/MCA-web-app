@@ -1629,6 +1629,16 @@
 	line-height: 1.35;
 }
 
+/* a warning (the note is saved though it breaks the notation): the same box in yellow */
+.fc_errors li.fc_err_warning {
+	border-color: var(--yellow);
+	background-color: color-mix(in srgb, var(--yellow) 12%, transparent);
+}
+
+.fc_errors li.fc_err_warning strong {
+	color: var(--yellow-ink);
+}
+
 .fc_errors strong {
 	flex: 0 0 100%;
 	font-size: .75em;
@@ -1655,6 +1665,11 @@
 	color: var(--on-color);
 	font-family: var(--font-mono);
 	font-weight: 700;
+}
+
+.fc_err_warning .fc_err_codes code {
+	background-color: var(--yellow);
+	color: #000;
 }
 
 /* --- A cycle of its own (screens/timeline/cycle_actions.js): its note under the heading, its actions in its options ------------------- */

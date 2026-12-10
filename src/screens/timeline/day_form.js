@@ -18,7 +18,7 @@ import { date_compact, date_long, date_long_node, weekday_name, format_temperatu
 import { by_id, el, display, is_hidden } from "../../js/core/dom.js";
 import { day_to_api } from "../../js/model/day.js";
 import { clean_label } from "../../js/model/text.js";
-import { fc_boxes_from_note, fc_boxes_unticked_by, fc_note_from_boxes, fc_note_problems, fc_note_regex } from "../../js/model/fc_notation.js";
+import { fc_boxes_from_note, fc_note_from_boxes, fc_note_is_storable, fc_note_problems, fc_note_regex } from "../../js/model/fc_notation.js";
 import { type_from_int, unsent_description } from "../../js/model/descriptions.js";
 import { day_timeline2recap } from "./recap_view.js";
 import { day_timeline2timeline, hide_method_parts, method_at, show_form_parts, draw_peak_marks, refresh_cycle_heading } from "./cycle_view.js";
@@ -289,20 +289,19 @@ export function submit_menu(event) {
 	by_id("form_save_time").value = dates.now_in_utc();
 	const source = event && event.currentTarget;
 	if (source && source.id == "form_fc") fc_note2form();
-	else if (source && source.matches('input.fc_form_note[type="checkbox"]')) {
-		if (source.checked) fc_boxes_unticked_by(source.id).forEach((id) => check(id, false));
-		fc_form2note();
-	}
-	// any other field: the note stays as typed while it is not valid, the boxes would save only the part of it they could read
+	// a box ticked or unticked: every box is free, none unticks another
+	else if (source && source.matches('input.fc_form_note[type="checkbox"]')) fc_form2note();
+	// any other field: a note that breaks the notation stays as typed (it is the user's), the boxes would rewrite it
 	else if (fc_note_regex.test(by_id("form_fc").value)) fc_form2note();
 	fc_test_note();
-	const note_is_valid = fc_note_regex.test(by_id("form_fc").value);
-	if (note_is_valid) by_id("form_fc_saved").value = by_id("form_fc").value;
+	// a note is saved when it holds nothing but codes, whatever its syntax; one with something that is no code is not
+	const note_is_storable = fc_note_is_storable(by_id("form_fc").value);
+	if (note_is_storable) by_id("form_fc_saved").value = by_id("form_fc").value;
 	if (by_id("ev_counter_start_actif").checked) by_id("ev_hidden_counter_start").value = by_id("ev_counter_start_nb").value;
 	else by_id("ev_hidden_counter_start").value = 0;
 	let d = day_form_fields(by_id("form_data"));
-	// a note that is not valid is not sent: the day keeps the note it has, the rest of the form is saved
-	if (!note_is_valid) d.find((field) => field.name == "fc_score").value = by_id("form_fc_saved").value;
+	// a note with something that is no code is not sent: the day keeps the note it has, the rest of the form is saved
+	if (!note_is_storable) d.find((field) => field.name == "fc_score").value = by_id("form_fc_saved").value;
 	if (state.menu_opened_date != null) {
 		let j = d.findIndex((field) => field.name == "date");
 		if (j < 0) d.push({name: "date", value: state.menu_opened_date});
@@ -358,7 +357,7 @@ export function delete_day() {
 	close_menu();
 }
 
-// per part of the notation: the heading of the form it is named by, and what is wrong
+// per part of the notation: the heading of the form it is named by, and what is wrong (a warning for all but "unknown": the note is saved)
 const FC_ERRORS = {
 	bleeding : ["timeline.bleeding_title", "timeline.fc_error_bleeding"],
 	discharge : ["timeline.sensations_title", "timeline.fc_error_discharge"],
@@ -372,8 +371,9 @@ const FC_ERRORS = {
 function fc_error_item(problem) {
 	const [title_key, text_key] = FC_ERRORS[problem.part];
 	const item = document.createElement("li");
+	if (problem.level === "warning") item.className = "fc_err_warning";
 	const title = document.createElement("strong");
-	title.textContent = t(title_key);
+	title.textContent = (problem.level === "warning" ? t("timeline.fc_warning_prefix") + " " : "") + t(title_key);
 	const text = document.createElement("span");
 	text.textContent = t(text_key);
 	item.append(title, text);
@@ -401,12 +401,14 @@ function fc_test_note() {
 	else if (fc_note_regex.test(note.toUpperCase())) {
 		message.textContent = t("timeline.fc_syntax_valid");
 		message.classList.add("green");
-		message.classList.remove("red");
+		message.classList.remove("red", "yellow");
 	}
 	else {
-		message.textContent = t("timeline.fc_syntax_invalid");
-		message.classList.add("red");
-		message.classList.remove("green");
+		// red: something is no code, the note is not saved; yellow: it breaks the notation but is saved all the same
+		const storable = fc_note_is_storable(note);
+		message.textContent = t(storable ? "timeline.fc_syntax_warning" : "timeline.fc_syntax_invalid");
+		message.classList.add(storable ? "yellow" : "red");
+		message.classList.remove("green", storable ? "red" : "yellow");
 		// one line per part of the notation that is wrong, named like the headings of the form
 		for (const problem of fc_note_problems(note)) {
 			errors.append(fc_error_item(problem));

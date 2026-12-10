@@ -516,6 +516,10 @@ input[type=radio] {
 	color: var(--green-ink);
 }
 
+.yellow {
+	color: var(--yellow-ink);
+}
+
 .bold {
 	font-weight: bold;
 }

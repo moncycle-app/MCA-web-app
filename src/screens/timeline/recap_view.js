@@ -56,7 +56,9 @@ export function day_timeline2recap(j) {
 	// the type of the day's cycle
 	const fc_method = method_at(dates.str(o_date)).fc;
 	// the flow goes in the square, unless the baby is there: then it goes with the letters
-	let flow = fc_method && j.fc_score ? j.fc_flow ?? "" : "";
+	// (several flows, or more than two characters, do not fit the square: they are a star)
+	const flow_codes = fc_method && j.fc_score ? (j.fc_flow || []).join("") : "";
+	let flow = flow_codes.length > 2 ? t("timeline.fc_note_overflow") : flow_codes;
 	if (middle_glyph == "") {
 		middle_glyph = flow;
 		flow = "";
@@ -75,8 +77,10 @@ export function day_timeline2recap(j) {
 	if (!fc_method) day_timeline.append(el("span", {class: "n"}));
 	day_timeline.append(el("span", {class: `g ${color}`, text: middle_glyph}));
 	if (fc_method && !j.observation_paused && !j.day_not_observed && j.fc_score){
-		const sensation = j.fc_sensation ?? "";
-		const stretch = sensation.match(/^\d+/)?.[0] ?? "";
+		// several sensations do not fit the cell: the stretch is a star, and no sensation letters are drawn
+		const sensations = j.fc_sensation || [];
+		const sensation = sensations.length === 1 ? sensations[0] : "";
+		const stretch = sensations.length > 1 ? t("timeline.fc_note_overflow") : sensation.match(/^\d+/)?.[0] ?? "";
 		const letters = flow + sensation.slice(stretch.length) + (j.fc_letters || []).join("");
 		day_timeline.append(el("span", {class: "fc", text: stretch}));
 		day_timeline.append(el("span", {class: "fc", text: letters.length>2 ? t("timeline.fc_note_overflow") : letters}));

@@ -15,14 +15,14 @@
 /* A day in the shapes the app uses. The backend speaks a structured JSON API (every answer is {"data": ...}, a Day has NFP-inspired
 ** names: stampColor, isPeak, codifiedArrow, freeMucusSensation...). The screens read a flat shape (stamp "R", fc_score, pos...) and
 ** the day form is a list of {name, value}: these functions convert between the three. */
-import { fc_score_from_api, fc_score_to_codified } from "./fc_notation.js";
+import { FC_ORDER, fc_in_order, fc_score_from_api, fc_score_to_codified } from "./fc_notation.js";
 import { of_day, to_day_fields } from "./descriptions.js";
 import { to_celsius } from "./temperature.js";
 import { clean_label, clean_text } from "./text.js";
 
-// the fields of a FertilityCare note that hold one code or null ("0" is a code); with them, codifiedBleedingBrown (boolean) and codifiedMucusObservation (list)
-const codified_code_fields = ["codifiedBleedingObservation", "codifiedMucusSensation", "codifiedNumberObservations", "codifiedPainObservations"];
-export const codified_fields = [...codified_code_fields, "codifiedBleedingBrown", "codifiedMucusObservation"];
+// the fields of a FertilityCare note that hold a list of codes ("0" is a code); with them, codifiedBleedingBrown (boolean)
+const codified_list_fields = Object.keys(FC_ORDER);
+export const codified_fields = [...codified_list_fields, "codifiedBleedingBrown"];
 // the content a Day holds, as opposed to where it stands in its cycle, when it was written and which version of it this is
 export const day_meta = ["date", "cycleStartDate", "cycleDay", "lastWriteClientUtc", "lastWriteDb", "revision"];
 
@@ -40,10 +40,10 @@ export function blank_day(date) {
 		date : date, cycleStartDate : null, cycleDay : null, cycleFirstDay : false, dayNotObserved : false,
 		stampColor : null, stampBaby : false, isPeak : false, counterStart : null, sexUnion : false, observationPaused : false,
 		freeMucusSensation : [], freeMucusObservation : [], freeOther : [], temperature : null, temperatureTime : null, codifiedArrow : null,
-		codifiedBleedingBrown : false, codifiedMucusObservation : [],
+		codifiedBleedingBrown : false,
 		comment : "", lastWriteClientUtc : null, lastWriteDb : null, revision : 0,
 	};
-	codified_code_fields.forEach(field => { day[field] = null; });
+	codified_list_fields.forEach(field => { day[field] = []; });
 	return day;
 }
 export function is_blank(day) {
@@ -71,14 +71,13 @@ export function day_from_body(body, previous) {
 		temperatureTime : temperature && body.temperatureTime ? body.temperatureTime : null,
 		codifiedArrow : body.codifiedArrow || null,
 		codifiedBleedingBrown : !!body.codifiedBleedingBrown,
-		codifiedMucusObservation : (body.codifiedMucusObservation || []).slice(),
 		comment : body.comment || "",
 		lastWriteClientUtc : body.lastWriteClientUtc ? body.lastWriteClientUtc.replace(" ", "T").replace(/Z?$/, "Z") : null,
 		lastWriteDb : previous ? previous.lastWriteDb : null,
 		// the version of the server this day was written over (a `revision` in the body is no condition: the queue holds the base)
 		revision : previous ? previous.revision ?? 0 : 0,
 	});
-	codified_code_fields.forEach(field => { day[field] = body[field] === "" ? null : body[field] ?? null; });
+	codified_list_fields.forEach(field => { day[field] = (body[field] || []).slice(); });
 	return day;
 }
 
@@ -91,13 +90,13 @@ function stored_content(day) {
 		if (!day_meta.includes(key)) out[key] = day[key] === undefined ? blank[key] : day[key];
 	});
 	["freeMucusSensation", "freeMucusObservation", "freeOther"].forEach((key) => { out[key] = [...new Set((out[key] || []).map(clean_label))].sort(); });
-	out.codifiedMucusObservation = [...new Set(out.codifiedMucusObservation || [])].sort();
+	codified_list_fields.forEach((field) => { out[field] = fc_in_order(field, out[field]); });   // each once, in the server's order
 	out.comment = clean_text(out.comment);
 	out.temperature = out.temperature > 0 ? Math.round(out.temperature * 100) / 100 : null;
 	out.temperatureTime = out.temperature !== null && out.temperatureTime ? (out.temperatureTime.length === 5 ? out.temperatureTime + ":00" : out.temperatureTime) : null;
 	if (out.stampColor === "White" && !out.stampBaby) out.stampColor = null;
 	out.counterStart = out.counterStart > 0 ? out.counterStart : null;
-	codified_code_fields.concat(["stampColor", "codifiedArrow"]).forEach((key) => { if (out[key] === "" || out[key] === undefined) out[key] = null; });
+	["stampColor", "codifiedArrow"].forEach((key) => { if (out[key] === "" || out[key] === undefined) out[key] = null; });
 	["cycleFirstDay", "dayNotObserved", "stampBaby", "isPeak", "sexUnion", "observationPaused", "codifiedBleedingBrown"].forEach((key) => { out[key] = !!out[key]; });
 	return out;
 }
@@ -130,8 +129,8 @@ export function day_from_api(d, descriptions) {
 		temperature : d.temperature,
 		time_temp_taken : d.temperatureTime,
 		fc_score : fc_score_from_api(d),
-		fc_flow : d.codifiedBleedingObservation ?? null,
-		fc_sensation : d.codifiedMucusSensation ?? null,
+		fc_flow : d.codifiedBleedingObservation || [],
+		fc_sensation : d.codifiedMucusSensation || [],
 		fc_letters : d.codifiedMucusObservation || [],
 		fc_arrow : arrow_from_api[d.codifiedArrow] || "",
 		comment : d.comment,

@@ -125,11 +125,11 @@ test("a 401 that is a wrong password is not the end of the session", () => {
 });
 
 test("the body of a day read keeps the note's boolean and list", () => {
-	const read = { ...blank_day(DAY), codifiedBleedingBrown: true, codifiedMucusObservation: ["K", "L"], codifiedMucusSensation: "0", cycleDay: 3 };
+	const read = { ...blank_day(DAY), codifiedBleedingBrown: true, codifiedMucusObservation: ["K", "L"], codifiedMucusSensation: ["0"], cycleDay: 3 };
 	const again = store.body_of_day(read, "2026-03-10T10:00:00Z");
 	assert.equal(again.codifiedBleedingBrown, true);
 	assert.deepEqual(again.codifiedMucusObservation, ["K", "L"]);
-	assert.equal(again.codifiedMucusSensation, "0");
+	assert.deepEqual(again.codifiedMucusSensation, ["0"]);
 	assert.equal(again.cycleDay, undefined);
 });
 
