@@ -61,6 +61,12 @@ function start_timeline(ctx) {
 	document.addEventListener("click", function (event) {
 		if (state.cycle_title_opened !== null && !event.target.closest(".cycle_head")) close_cycle_options();
 	}, {signal});
+	// the day form closes on a tap outside its box (a wide window): on the bare page, as the blurred rest lets taps through; pressed inside
+	// and released outside (a text selection) is not one
+	const bare_page = (event) => state.menu_opened_date !== null && [document.documentElement, document.body, by_id("app")].includes(event.target);
+	let pressed_outside = false;
+	document.addEventListener("pointerdown", (event) => { pressed_outside = bare_page(event); }, {signal});
+	document.addEventListener("click", (event) => { if (pressed_outside && bare_page(event)) close_menu(); }, {signal});
 	document.addEventListener("keydown", function (event) {
 		if (event.key === "Escape" && state.cycle_title_opened !== null) close_cycle_options();
 	}, {signal});

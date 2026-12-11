@@ -528,11 +528,6 @@ input[type=radio] {
 	text-transform: uppercase;
 }
 
-.flou {
-	filter: blur(5px);
-	pointer-events: none;
-}
-
 .compat_notice {
 	position: sticky;
 	top: 0;

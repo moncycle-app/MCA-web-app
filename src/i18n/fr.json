@@ -214,6 +214,7 @@
 	"timeline.day_previous": "Jour -1",
 	"timeline.day_next": "Jour +1",
 	"timeline.form_close": "← retour",
+	"timeline.form_close_wide": "✕ fermer",
 	"timeline.form_bulk_icon": "🗓️",
 	"timeline.form_submit_icon": "✏️",
 	"timeline.form_saving": " ⏳ enregistrement...",

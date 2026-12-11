@@ -241,8 +241,6 @@ export function open_menu(e, date = null) {
 	});
 	display(by_id("day_form"), true);
 	by_id("day_form").scrollTop = 0;
-	by_id("timeline").classList.add("flou");
-	by_id("recap").classList.add("flou");
 }
 
 export function close_menu(e) {
@@ -250,8 +248,6 @@ export function close_menu(e) {
 		page.style.overflow = "visible";
 		page.style.touchAction = "auto";
 	});
-	by_id("timeline").classList.remove("flou");
-	by_id("recap").classList.remove("flou");
 	display(by_id("bulk_form"), false);
 	display(by_id("day_form"), false);
 	state.menu_opened_date = null;

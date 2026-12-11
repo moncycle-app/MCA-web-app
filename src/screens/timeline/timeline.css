@@ -956,6 +956,12 @@
 
 }
 
+/* the day form open: the rest of the screen (header, news, timeline) is blurred and out of reach; the sync status stays above it */
+#app:has(> #day_form[style*="block"]) > :not(#day_form, .sync_status) {
+	filter: blur(5px);
+	pointer-events: none;
+}
+
 /* --- the day form's popup and its leftovers -------------------------------------------------------------------------------- */
 #day_form {
 	position: fixed;
@@ -965,7 +971,6 @@
 	right: 0;
 	overflow-y: scroll;
 	padding: 0 10px;
-	border-radius: 3px;
 }
 
 .note {
@@ -1467,6 +1472,35 @@
 	margin-top: 4px;
 	font-size: .75em;
 	color: var(--muted);
+}
+
+/* a wide window: the form is a card in the middle, as high as its content (the window at most), and it closes rather than goes back */
+#day_form_close .on_wide {
+	display: none;
+}
+
+@media (min-width: 617px) {
+
+	#day_form {
+		height: fit-content;
+		max-height: calc(100dvh - 48px);
+		border: 1px solid var(--line);
+		border-radius: 16px;
+		box-shadow: 0 12px 40px -8px var(--shadow);
+	}
+
+	#day_form #day_form_foot {
+		padding-bottom: 12px;
+	}
+
+	#day_form_close .on_narrow {
+		display: none;
+	}
+
+	#day_form_close .on_wide {
+		display: inline;
+	}
+
 }
 
 /* the foot: when the day was saved, and its deletion */
