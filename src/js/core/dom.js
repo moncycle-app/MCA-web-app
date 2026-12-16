@@ -27,6 +27,29 @@ export function el(tag, attrs = {}, ...children) {
 	return element;
 }
 
+// Puts beside each password field of `root` the button that shows what is typed (👁️ hidden, 🙈 shown). Sending the form hides it again:
+// never left readable, and the password managers see a password field. Called before i18n.apply(), which names the buttons.
+export function add_password_reveal(root) {
+	const label = "common.password_show";
+	for (const input of root.querySelectorAll("input[type=password]")) {
+		const button = el("button", {type: "button", "aria-pressed": "false", "data-i18n-attr": "title:" + label + ";aria-label:" + label, text: "👁️"});
+		const show = (shown) => {
+			input.type = shown ? "text" : "password";
+			button.textContent = shown ? "🙈" : "👁️";
+			button.setAttribute("aria-pressed", String(shown));
+		};
+		button.addEventListener("click", () => show(input.type === "password"));
+		input.form.addEventListener("submit", () => show(false), true);
+		// shown as text, the browser must not correct it, nor send it to an online spellchecker
+		input.setAttribute("autocapitalize", "off");
+		input.setAttribute("autocorrect", "off");
+		input.setAttribute("spellcheck", "false");
+		const box = el("div", {class: "password_field"});
+		input.before(box);
+		box.append(input, button);
+	}
+}
+
 // by_id("name"): the element of the screen, or null
 export function by_id(id) {
 	return document.getElementById(id);

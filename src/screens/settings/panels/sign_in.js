@@ -32,7 +32,7 @@ export function settings_setup_login_email() {
 		if (code) payload.code = code;
 		return payload;
 	}, function (ret) {
-		form.querySelectorAll("[type=password], [type=number]").forEach(function (input) { input.value = ""; });
+		form.querySelectorAll(".password_field input, [type=number]").forEach(function (input) { input.value = ""; });
 		if ((ret.meta || {}).loginEmailLinkSent) {
 			form.elements["new_login_email"].value = "";
 			settings_form_say(form, "ok", t("settings.email_link_sent"));
@@ -48,7 +48,7 @@ export function settings_setup_password() {
 	settings_confirmed_change(form, function () {
 		return {password: field(form, "old_pw"), newPassword: field(form, "pw1"), logoutOtherDevices: checked(form, "logout_other_devices")};
 	}, function () {
-		form.querySelectorAll("[type=password]").forEach(function (input) { input.value = ""; });
+		form.querySelectorAll(".password_field input").forEach(function (input) { input.value = ""; });
 		form.elements["logout_other_devices"].checked = false;
 		settings_form_say(form, "ok", t("settings.password_changed"));
 	}, function () {

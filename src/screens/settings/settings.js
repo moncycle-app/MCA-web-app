@@ -78,6 +78,8 @@ export function settings_show_panel() {
 	const entry = by_id("menu_" + name);
 	if (!entry || entry.hidden) name = "";
 
+	// a password shown in clear does not stay so once its panel is left
+	document.querySelectorAll(".password_field [aria-pressed=true]").forEach(function (button) { button.click(); });
 	by_id("menu").hidden = name !== "";
 	document.querySelectorAll(".panel").forEach(function (panel) { panel.hidden = true; });
 	if (name !== "") {

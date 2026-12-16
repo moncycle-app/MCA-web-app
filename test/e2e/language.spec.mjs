@@ -16,7 +16,7 @@ test.describe("not signed in", () => {
 	test("sign-in: English by default, a select at the bottom changes the language and keeps what was typed", async ({ page }) => {
 		await page.goto("/#/auth");
 		await expect(page.locator("html")).toHaveAttribute("lang", "en");
-		await expect(page.locator("#connexion_but")).toHaveValue("Sign in 🔑");
+		await expect(page.locator("#signin_but")).toHaveValue("Sign in 🔑");
 		const select = page.locator("#i_language");
 		await expect(select).toHaveValue("EN");
 		expect(await select.locator("option").evaluateAll((options) => options.map((option) => option.value))).toEqual(["EN", "FR"]);
@@ -26,7 +26,7 @@ test.describe("not signed in", () => {
 		await page.locator("#i_login_email").fill("someone@example.test");
 		await select.selectOption("FR");
 		await expect(page.locator("html")).toHaveAttribute("lang", "fr");
-		await expect(page.locator("#connexion_but")).toHaveValue("Connexion 🔑");
+		await expect(page.locator("#signin_but")).toHaveValue("Connexion 🔑");
 		await expect(page).toHaveTitle("moncycle.app - authentification");
 		await expect(page.locator("#i_login_email")).toHaveValue("someone@example.test");
 		await expect(page.locator('label[for="i_language"]')).toHaveText("Langue:");
@@ -47,7 +47,7 @@ test.describe("not signed in", () => {
 			await expect(page.locator("html")).toHaveAttribute("lang", "fr");
 			await expect(page.locator("#i_language")).toHaveValue("FR");
 			await page.locator("#i_language").selectOption("EN");
-			await expect(page.locator("#connexion_but")).toHaveValue("Sign in 🔑");
+			await expect(page.locator("#signin_but")).toHaveValue("Sign in 🔑");
 		});
 	});
 
@@ -121,7 +121,7 @@ test.describe("signed in, first visit of this browser", () => {
 		await expect(page.locator("html")).toHaveAttribute("lang", "fr");
 		await page.locator("#i_login_email").fill(account.email);
 		await page.locator("#i_password").fill(account.password);
-		await page.locator("#connexion_but").click();
+		await page.locator("#signin_but").click();
 		await page.waitForURL((url) => url.hash === "#/");
 		// a full load with no copy of the account yet: French for a moment, English once the account is there
 		await expect(page.locator("html")).toHaveAttribute("lang", "en");

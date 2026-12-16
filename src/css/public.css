@@ -165,14 +165,18 @@
 	margin: 0;
 }
 
-/* the action of the card: a wide green button */
-.public_screen input[type=submit] {
+/* the action of the card: a wide green button, and the demo account's grey one under it */
+.public_screen :is(input[type=submit], #but_demo) {
 	display: block;
 	width: 100%;
 	margin-top: 24px;
 	padding: 12px 16px;
 	font-size: .9em;
 	letter-spacing: .06em;
+}
+
+.public_screen #but_demo {
+	margin-top: 10px;
 }
 
 /* the messages the script writes in */
@@ -224,24 +228,20 @@
 	margin-top: 0;
 }
 
-/* the demo link and the lost-password link of the sign-in card */
-[data-screen="auth"] .content center {
-	margin-top: 12px;
-	font-size: .9em;
-}
-
-[data-screen="auth"] .content center:has(#but_demo) {
+/* the links at the foot of the sign-in card */
+.auth_links {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 12px 24px;
 	margin-top: 24px;
 	padding-top: 20px;
 	border-top: 1px solid var(--line);
+	font-size: .9em;
 }
 
-.public_screen .register_commente {
+.auth_links a:not(:hover) {
 	text-decoration: none;
-}
-
-[data-screen="auth"] #a_recover {
-	color: var(--muted);
 }
 
 /* --- The footer: the language, then who makes the app and its licence ------------------------------------------------------- */

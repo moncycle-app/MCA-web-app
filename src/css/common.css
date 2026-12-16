@@ -315,6 +315,22 @@ input[type=radio] {
 	color: var(--muted);
 }
 
+/* a password field and, beside it, the button that shows it (js/core/dom.js) */
+.password_field {
+	display: flex;
+	gap: 8px;
+}
+
+.password_field input {
+	flex: 1;
+	min-width: 0;
+}
+
+.password_field button {
+	width: 46px;
+	font-size: 1.15em;
+}
+
 /* --- Cards: a block on a grey ground, the sections of the day form are the model ------------------------------------------------ */
 
 .card {

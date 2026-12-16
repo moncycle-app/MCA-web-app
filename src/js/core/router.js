@@ -25,6 +25,7 @@
 import { moncycle_config } from "./config.js";
 import { device } from "./device.js";
 import { apply } from "./i18n.js";
+import { add_password_reveal } from "./dom.js";
 import { attach_important_info } from "./important_info.js";
 
 const routes = {
@@ -108,6 +109,7 @@ async function show() {
 	root.innerHTML = await load_markup(screen);   // our own static markup, never data
 	if (mine !== token) return;
 	moncycle_config.point_pages(root);
+	add_password_reveal(root);
 	apply(root);
 	document.title = screen.title ? screen.title() : document.title;
 	const controller = new AbortController();

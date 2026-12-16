@@ -85,7 +85,7 @@ export async function sign_in_with_ui(page, account) {
 	await page.goto("/#/auth");
 	await page.locator("#i_login_email").fill(account.email);
 	await page.locator("#i_password").fill(account.password);
-	await page.locator("#connexion_but").click();
+	await page.locator("#signin_but").click();
 	await page.waitForURL((url) => url.hash === "#/");
 }
 

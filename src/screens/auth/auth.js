@@ -43,7 +43,7 @@ export const screen = {
 
 		attach_language_select({root, select: by_id(root, "i_language"), signal: ctx.signal, after: () => { document.title = screen.title(); }});
 
-		const form = by_id(root, "connexion_form");
+		const form = by_id(root, "signin_form");
 		const wrapper = by_id(root, "captcha_wrapper");
 		// the sign-in asks for a captcha once the account has failed too often (the server says so with captchaRequired); the
 		// token is tied to the account's counters, so a new one is made after every refused attempt
@@ -70,7 +70,7 @@ export const screen = {
 			by_id(root, "i_token_cookie").value = public_box.checked || moncycle_config.remote ? "false" : "true";
 		}, listen);
 
-		const button = by_id(root, "connexion_but");
+		const button = by_id(root, "signin_but");
 		const message = by_id(root, "message_err");
 		form.addEventListener("submit", async (event) => {
 			event.preventDefault();
@@ -111,8 +111,7 @@ export const screen = {
 		const login_email = ctx.query.get("login_email");
 		by_id(root, "i_login_email").value = login_email === null ? "" : login_email.trim().replace(/ /g, "+");
 		// the public demo account of the language of the page (one a language; English when the page's has none)
-		by_id(root, "but_demo").addEventListener("click", (event) => {
-			event.preventDefault();
+		by_id(root, "but_demo").addEventListener("click", () => {
 			by_id(root, "i_login_email").value = moncycle_store.demo_emails[requested_language().toUpperCase()] || moncycle_store.demo_emails.EN;
 			by_id(root, "i_password").value = "demo";
 			form.requestSubmit();
