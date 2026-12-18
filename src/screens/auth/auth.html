@@ -5,10 +5,11 @@
 	<h2 data-i18n="auth.signin_title"></h2>
 	<span class="red" id="message_err"></span>
 	<form method="post" action="api/v3/token" id="signin_form"><br />
-		<!-- what the server is told about this sign-in: the name of the session (js/auth.js writes the domain in it) and that the browser keeps it in a cookie -->
+		<!-- what the server is told about this sign-in: the name of the session (auth.js writes the domain in it), how the token reaches the
+		     browser (the cookie, or the answer: auth.js sets it from js/core/config.js) and how long it lives in minutes (empty: the server's rule) -->
 		<input type="hidden" name="name" id="i_token_name" value="WEB-APP" />
-		<input type="hidden" name="cookie" id="i_token_cookie" value="true" />
-		<input type="hidden" name="expiresInDays" id="i_expires_days" value="" />
+		<input type="hidden" name="tokenDelivery" id="i_token_delivery" value="cookie" />
+		<input type="hidden" name="expiresInMinutes" id="i_expires_minutes" value="" />
 	<label data-i18n="auth.email_label" for="i_login_email"></label><br />
 	<input data-i18n-attr="placeholder:auth.email_placeholder" name="login_email" id="i_login_email" type="email" required  value="" /><br />
 	<br />

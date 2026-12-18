@@ -43,7 +43,7 @@ export function settings_setup_export() {
 		form.elements["to"].value = settings_today();
 	});
 
-	// On the API's own site the browser saves the file with its cookie; another origin has no cookie, so the file is fetched with the token.
+	// On the API's own site the browser saves the file with its cookie; from another origin the file is fetched (with the token, or the cookie sent with credentials).
 	by_id("a_raw_export").addEventListener("click", function (event) {
 		if (!moncycle_config.remote) return;
 		event.preventDefault();

@@ -473,7 +473,7 @@
 			<summary data-i18n="settings.token_new_title"></summary>
 			<form id="f_token_create" action="api/v3/token" method="post">
 				<input type="hidden" name="email" id="i_token_new_email" value="" />
-				<input type="hidden" name="cookie" value="false" />
+				<input type="hidden" name="tokenDelivery" value="body" />
 				<div class="field">
 					<label data-i18n="settings.token_name_label" for="i_token_new_name"></label>
 					<input data-i18n-attr="placeholder:settings.token_name_placeholder" type="text" id="i_token_new_name" name="name" maxlength="256" required />
@@ -487,11 +487,11 @@
 						</select>
 					</div>
 					<div class="field">
-						<label data-i18n="settings.token_expires_label" for="i_token_new_days"></label>
-						<select id="i_token_new_days" name="expiresInDays">
-							<option data-i18n="settings.token_expires_30" value="30"></option>
-							<option data-i18n="settings.token_expires_90" value="90"></option>
-							<option data-i18n="settings.token_expires_365" value="365"></option>
+						<label data-i18n="settings.token_expires_label" for="i_token_new_expires"></label>
+						<select id="i_token_new_expires" name="expiresInMinutes">
+							<option data-i18n="settings.token_expires_30" value="43200"></option>
+							<option data-i18n="settings.token_expires_90" value="129600"></option>
+							<option data-i18n="settings.token_expires_365" value="525600"></option>
 						</select>
 					</div>
 				</div>

@@ -67,7 +67,7 @@ export const test = base.extend({
 
 	// a page holding the session of the account, without going through the sign-in screen
 	signed_in: async ({ page, account }, use) => {
-		const answer = await page.request.post("/api/v3/token", { data: { email: account.email, password: account.password, name: "WEB-APP e2e", cookie: true } });
+		const answer = await page.request.post("/api/v3/token", { data: { email: account.email, password: account.password, name: "WEB-APP e2e", tokenDelivery: "cookie" } });
 		expect(answer.ok()).toBe(true);
 		await page.goto("/#/auth");
 		await expect(page.locator("#i_login_email")).toBeVisible();   // the screen has mounted (it empties the storage), the session can be set

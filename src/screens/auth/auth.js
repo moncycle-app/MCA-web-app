@@ -58,16 +58,18 @@ export const screen = {
 			signal: ctx.signal,
 		});
 		attach_terms_link(root, ctx.signal);
-		// another origin than the API's gets no cookie: the sign-in asks for the token alone and the script keeps it
-		if (moncycle_config.remote) by_id(root, "i_token_cookie").value = "false";
+		// how the token reaches the browser: the API's cookie, or in the answer for the script to keep (js/core/config.js decides)
+		const delivery = by_id(root, "i_token_delivery");
+		const expires_minutes = by_id(root, "i_expires_minutes");
+		delivery.value = moncycle_config.token_delivery(false);
 		// the session is named after the site it was opened on, as the browser knows it
 		by_id(root, "i_token_name").value = "WEB-APP " + location.hostname;
 
-		// "not my device": a token for the least time the API allows, no cookie, nothing kept in the browser (js/core/device.js)
+		// "not my device": a token that dies when the session does (the server enforces it), in the answer and no cookie, nothing kept in the browser (js/core/device.js)
 		const public_box = by_id(root, "i_public_device");
 		public_box.addEventListener("change", () => {
-			by_id(root, "i_expires_days").value = public_box.checked ? String(device.token_days) : "";
-			by_id(root, "i_token_cookie").value = public_box.checked || moncycle_config.remote ? "false" : "true";
+			expires_minutes.value = public_box.checked ? String(device.limit_minutes) : "";
+			delivery.value = moncycle_config.token_delivery(public_box.checked);
 		}, listen);
 
 		const button = by_id(root, "signin_but");
@@ -80,9 +82,9 @@ export const screen = {
 				email: field(form, "login_email"),
 				password: field(form, "password"),
 				name: field(form, "name"),
-				cookie: field(form, "cookie") === "true",
+				tokenDelivery: field(form, "tokenDelivery"),
 			};
-			if (field(form, "expiresInDays")) payload.expiresInDays = parseInt(field(form, "expiresInDays"));
+			if (field(form, "expiresInMinutes")) payload.expiresInMinutes = parseInt(field(form, "expiresInMinutes"));
 			if (field(form, "code")) payload.code = field(form, "code");
 			if (!wrapper.hidden) {
 				payload.captcha = field(form, "captcha");
@@ -91,7 +93,8 @@ export const screen = {
 			try {
 				const ret = await api("POST", "/token", payload);
 				if (public_box.checked) device.begin_public();
-				if (moncycle_config.bearer()) moncycle_config.set_token(ret.data.token);
+				// the answer holds the token only when it was asked in the answer: with the cookie it is out of the script's reach
+				if (payload.tokenDelivery === "body") moncycle_config.set_token(ret.data.token);
 				device.keep.setItem("auth", ret.data.userId);
 				restart("/");   // a full load: nothing of the screen or of an older session stays in memory
 			}

@@ -18,7 +18,8 @@
 **    device, so that closing the tab ends it;
 **  - `device.storage` holds the local copy (store.js) and the view choices: localStorage, or on a public device a store in memory, so that nothing
 **    of the account is written in the browser, the copy is downloaded again at every load and there is no offline use;
-**  - the session lasts `limit_ms` (the API cannot make a token shorter than a day, see `expiresInDays`): `watch()` ends it at the deadline.
+**  - the session lasts `limit_ms`: the sign-in asks for a token that dies then (`expiresInMinutes: limit_minutes`, `tokenDelivery: "body"`), so the
+**    server ends the session whatever the page does, and `watch()` ends it on the page at the deadline.
 */
 const FLAG = "public_device_until";
 const DISMISSED_KEY = "important_info_dismissed";   // same as important_info.js (which imports this file)
@@ -39,8 +40,8 @@ const read_flag = () => { try { return parseInt(sessionStorage.getItem(FLAG)) ||
 
 export const device = {
 	limit_ms : 2 * 3600 * 1000,
-	// the least the API allows (POST /token, expiresInDays: 1 to 365)
-	token_days : 1,
+	// the same, as POST /token wants it (expiresInMinutes)
+	get limit_minutes() { return device.limit_ms / 60000; },
 
 	is_public : function () { return read_flag() > 0; },
 	// when the session of a public device ends (ms since the epoch), else 0

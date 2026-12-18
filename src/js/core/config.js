@@ -12,12 +12,19 @@
 ** https://github.com/moncycle-app/backend-api-web-app
 */
 
-/* Where the API is. config.json (next to index.html, optional: without it the API is api/v3 of the same site) holds one value, apiUrl: the base URL of the contract, one of the `servers` of
-** the OpenAPI file ("api/v3", relative to the page, for the API of the same site, "https://tableau.moncycle.app/api/v3" for another one). Every call of
-** the web app is built with api_url("/token"), api_url("/day/2026-03-10")...: the paths of the contract.
+/* Where the API is, and how a session reaches it. config.json (next to index.html, optional: without it the API is api/v3 of the same site) holds
+** apiUrl: the base URL of the contract, one of the `servers` of the OpenAPI file ("api/v3", relative to the page, for the API of the same site,
+** "https://tableau.moncycle.app/api/v3" for another one), and, only for another one, tokenDelivery. Every call of the web app is built with
+** api_url("/token"), api_url("/day/2026-03-10")...: the paths of the contract.
 **
 ** A page's own code waits for the file: `await moncycle_config.ready` at the top of the page's module (main.js does, before the router starts).
-** An API on another origin ("remote") gets no cookie: the token of the sign-in is kept here and sent as `Authorization: Bearer`.
+**
+** Two questions, kept apart. Where is the API: another origin than the page's ("remote") or not. How does the token travel: as the API's
+** HttpOnly cookie ("cookie": the script never sees the token, the calls carry credentials) or kept here and sent as `Authorization: Bearer`
+** ("body": the sign-in answer holds the token). The API of the same origin always uses the cookie. A remote one uses Bearer, unless config.json
+** declares tokenDelivery "cookie" (the operator then allows credentials from this origin, and the cookie must be one the browser sends: SameSite).
+** The page cannot tell whether the two origins are one site (the browser has no public-suffix list for it), so it never guesses. A public device
+** (device.js) always uses Bearer: no cookie is left in a browser that is not the person's.
 */
 import { device } from "./device.js";
 
@@ -26,6 +33,7 @@ export const moncycle_config = {
 	token_key : "auth_token",
 	api_base : "api/v3",
 	remote : false,
+	delivery : "cookie",   // "cookie" or "body" (the API of this origin: cookie; another one: config.json's tokenDelivery, else body)
 	ready : null,
 
 	// the base URL checked: https or http link, or a path (relative to the page or not), ending in a version of the contract (/v3); else null
@@ -35,10 +43,17 @@ export const moncycle_config = {
 		if (!/^(https?:\/\/[^\/?#]+)?[^?#:]*\/v\d+$/.test(base)) return null;
 		return base;
 	},
+	// "cookie" or "body" (the words of `tokenDelivery` in POST /token); anything else null
+	parse_token_delivery : function (value) {
+		if (typeof value !== "string") return null;
+		let delivery = value.trim();
+		return delivery === "cookie" || delivery === "body" ? delivery : null;
+	},
 	api_url : function (path) {
 		return moncycle_config.api_base + path;
 	},
-	set_api_url : function (value) {
+	// `token_delivery`: tokenDelivery of config.json, when it holds one. It only means something for another origin.
+	set_api_url : function (value, token_delivery) {
 		let base = moncycle_config.parse_api_url(value);
 		if (base === null) {
 			console.warn("config.json: apiUrl is missing or not a link ending in /vN, using " + moncycle_config.default_api_url);
@@ -46,6 +61,11 @@ export const moncycle_config = {
 		}
 		moncycle_config.api_base = base;
 		moncycle_config.remote = new URL(base, window.location.href).origin !== window.location.origin;
+
+		const declared = token_delivery == null ? null : moncycle_config.parse_token_delivery(token_delivery);
+		if (token_delivery != null && declared === null) console.warn('config.json: tokenDelivery must be "cookie" or "body", ignored');
+		if (declared !== null && !moncycle_config.remote) console.warn("config.json: tokenDelivery is ignored, the API of this origin always uses the cookie");
+		moncycle_config.delivery = moncycle_config.remote ? declared || "body" : "cookie";
 	},
 	// the call is for the API (and not for some other server)
 	is_api_call : function (url) {
@@ -59,17 +79,21 @@ export const moncycle_config = {
 	set_token : function (token) {
 		try { device.keep.setItem(moncycle_config.token_key, token); } catch (e) { console.error(e); }
 	},
+	// How a sign-in asks for its token (`tokenDelivery` of POST /token): a public device keeps the token itself, any other follows the API
+	token_delivery : function (public_device) {
+		return public_device ? "body" : moncycle_config.delivery;
+	},
+	// the token travels as a header (it is kept here), not as a cookie
+	bearer : function () { return moncycle_config.token_delivery(device.is_public()) === "body"; },
 	// the headers a call of the API carries
-	// the token goes as a header on another origin, and on a public device (no cookie is left in the browser there)
-	bearer : function () { return moncycle_config.remote || device.is_public(); },
 	headers : function () {
 		let token = moncycle_config.bearer() ? moncycle_config.token() : null;
 		return token ? {"Authorization" : "Bearer " + token} : {};
 	},
-	// fetch() for the API: the cookie goes along on the same origin, the token on another
+	// fetch() for the API: no credentials with a Bearer token; the cookie goes along on the same origin, and on another one only with the cookie delivery
 	fetch : function (url, options) {
 		return fetch(url, Object.assign({}, options, {
-			credentials : moncycle_config.bearer() ? "omit" : "same-origin",
+			credentials : moncycle_config.bearer() ? "omit" : (moncycle_config.remote ? "include" : "same-origin"),
 			headers : Object.assign({}, (options || {}).headers, moncycle_config.headers()),
 		}));
 	},
@@ -86,7 +110,7 @@ export const moncycle_config = {
 	load : function () {
 		return fetch("config.json", {cache : "no-store", credentials : "omit"})
 			.then(function (response) { return response.ok ? response.json() : Promise.reject(new Error("HTTP " + response.status)); })
-			.then(function (config) { moncycle_config.set_api_url((config || {}).apiUrl); })
+			.then(function (config) { moncycle_config.set_api_url((config || {}).apiUrl, (config || {}).tokenDelivery); })
 			.catch(function (e) {
 				console.warn("config.json not read (" + e.message + "), using " + moncycle_config.default_api_url);
 				moncycle_config.set_api_url(moncycle_config.default_api_url);

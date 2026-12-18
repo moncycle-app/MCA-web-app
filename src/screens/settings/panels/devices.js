@@ -82,8 +82,8 @@ export function settings_setup_tokens() {
 		if (confirm(t("settings.tokens_confirm_revoke_all"))) settings_tokens_revoke(event.currentTarget);
 	});
 
-	// A token is made like a sign-in that sets no cookie: the password (and the code, and the captcha once the account asks for one) is
-	// asked again.
+	// A token is made like a sign-in that sets no cookie (the person copies it, so it is in the answer): the password (and the code, and the captcha
+	// once the account asks for one) is asked again.
 	const form = by_id("f_token_create");
 	const captcha_field = by_id("token_new_captcha_wrapper");
 	const captcha = moncycle_captcha.attach({
@@ -104,8 +104,8 @@ export function settings_setup_tokens() {
 			password: field(form, "password"),
 			name: field(form, "name"),
 			scope: field(form, "scope"),
-			expiresInDays: parseInt(field(form, "expiresInDays")),
-			cookie: field(form, "cookie") === "true",
+			expiresInMinutes: parseInt(field(form, "expiresInMinutes")),
+			tokenDelivery: field(form, "tokenDelivery"),
 		};
 		if (field(form, "code")) payload.code = field(form, "code");
 		if (!captcha_field.hidden) {

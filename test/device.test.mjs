@@ -24,6 +24,11 @@ test("a public device keeps the copy in memory and the session in sessionStorage
 	assert.ok(left > device.limit_ms - 5000 && left <= device.limit_ms);
 	assert.equal(device.expired(), false);
 });
+test("the token of a public device is asked to die when the session does", () => {
+	assert.equal(device.limit_minutes, 120);
+	assert.equal(device.limit_minutes * 60000, device.limit_ms);
+	assert.equal(device.token_days, undefined);   // the API now takes minutes: nothing is rounded up to a day
+});
 test("clear forgets every trace", () => {
 	device.clear();
 	assert.equal(device.is_public(), false);

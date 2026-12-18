@@ -27,10 +27,17 @@ sync works across the server and the apps: `../MCA-backend-and-API/docs/sync.md`
   - The one exception is the queue of `store.js`: it is sent from storage, because the queue must survive a reload. What enters the
     queue still comes from a form's `submit`.
 - **Public device** ("This is not my device" on the sign-in):
-  - The token is asked with `expiresInDays: 1`, no cookie, and sent as `Authorization: Bearer`.
+  - The token is asked with `expiresInMinutes: 120` (`device.limit_minutes`, the one constant, `device.limit_ms / 60000`) and `tokenDelivery: "body"`,
+    and sent as `Authorization: Bearer`. The server enforces the lifetime; `device.watch()` and the `DELETE /token` of `main.js` end the session on time
+    on this side, and a 401 before the deadline empties storage through `clear_storage()` all the same.
   - `device.keep` (the session marker and the token) is sessionStorage there; `device.storage` (the copy) is memory.
   - Code reads and writes those two, never `localStorage` directly. The session ends two hours after sign-in.
-- **Remote API (another origin):** `config.js` keeps the token outside the `data_*` copy and sends it as `Bearer`.
+- **Where the API is and how the token travels are two questions** (`config.js`): `remote` (another origin) and `delivery` (`cookie` or `body`).
+  - The API of this origin: always `cookie`. The token is in no answer the script reads, and the calls use `credentials: "same-origin"`.
+  - Another origin: `body` (the token kept outside the `data_*` copy, sent as `Bearer`, `credentials: "omit"`), unless `config.json` declares
+    `tokenDelivery: "cookie"` (`credentials: "include"`). Never guess it from host names.
+  - A public device is always `body`. The token is read from the answer only when the sign-in asked for `body`.
+  - A token made in the settings (custom tokens) is always `body`: the person copies it.
 
 ## The local copy and the sync (`js/model/store.js`)
 

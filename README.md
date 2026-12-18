@@ -24,10 +24,25 @@ npm run build               # the production build: src/ to dist/ (below)
 image serves) or a full link such as `https://tableau.moncycle.app/api/v3`. Always with the `/api/v3` part. Every call of the app is that
 base plus a path of the contract (`/token`, `/day/2026-03-10`). A missing or invalid file falls back to `/api/v3` with a console warning.
 
-- **Same origin:** the session is an HttpOnly cookie, as before.
-- **Another origin ("remote"):** no cookie. The sign-in asks for the token alone, `js/config.js` keeps it in `localStorage`
-  (`auth_token`) and sends `Authorization: Bearer` on every call; exports are fetched and saved as a blob. Logging out or a 401 empties
-  the storage. The API's operator must allow the origin: `WEB_APP_ORIGINS` and CORS headers (backend README, "Remote web app").
+- **Same origin:** the session is an HttpOnly cookie (`tokenDelivery: "cookie"` at sign-in): the answer has no token, so no script of the page
+  ever reads it. `tokenDelivery` in `config.json` is ignored there (with a console warning).
+- **Another origin ("remote"), by default:** no cookie. The sign-in asks for the token in the answer (`tokenDelivery: "body"`), `js/core/config.js`
+  keeps it in `localStorage` (`auth_token`) and sends `Authorization: Bearer` on every call; exports are fetched and saved as a blob. Logging out
+  or a 401 empties the storage. The API's operator must allow the origin: `WEB_APP_ORIGINS` and CORS headers (backend README, "Remote web app").
+- **Another origin with the cookie:** add `"tokenDelivery": "cookie"` to `config.json`:
+
+  ```json
+  { "apiUrl": "https://api.example.org/api/v3", "tokenDelivery": "cookie" }
+  ```
+
+  The token then never reaches the script, and every call is sent with credentials (`fetch` `credentials: "include"`). That works only when
+  the operator allows it: CORS with credentials for this origin (`CORS_ALLOW_CREDENTIALS` in the image), `WEB_APP_ORIGINS`, and a cookie the
+  browser sends to the API: on a sibling subdomain of the same site (`app.example.org` and `api.example.org`) the default `SameSite=Strict` is
+  right; on another site the operator needs `COOKIE_SAMESITE=none`, which depends on the browser accepting third-party cookies (fragile). The
+  page cannot tell whether two hosts are one site (the browser has no public-suffix list for it), so it never guesses: you declare it. `tokenDelivery`
+  is `"cookie"` or `"body"` (the default), checked as strictly as `apiUrl`: anything else is ignored with a console warning.
+- **"This is not my device":** whatever the above, the token is asked in the answer, with `expiresInMinutes: 120`, and kept in
+  `sessionStorage`: no cookie is left in a browser that is not the person's, and the server ends the session after two hours.
 
 ## Production build
 

@@ -1,5 +1,5 @@
 // The settings screen: every panel opens, the nickname saves by itself.
-import { test, expect, API } from "./fixtures.mjs";
+import { test, expect, API, sql } from "./fixtures.mjs";
 
 test("every panel opens from the menu", async ({ page, signed_in }) => {
 	await signed_in.goto("/#/settings");
@@ -97,7 +97,7 @@ async function second_device(browser, account, base_url) {
 		await route.fulfill({ response: answer, json: body });
 	});
 	const page = await context.newPage();
-	const answer = await page.request.post("/api/v3/token", { data: { email: account.email, password: account.password, name: "WEB-APP e2e 2", cookie: true } });
+	const answer = await page.request.post("/api/v3/token", { data: { email: account.email, password: account.password, name: "WEB-APP e2e 2", tokenDelivery: "cookie" } });
 	expect(answer.ok()).toBe(true);
 	await page.goto("/#/auth");
 	await expect(page.locator("#i_login_email")).toBeVisible();
@@ -167,4 +167,23 @@ test("a refused thermal average puts the box back and says why", async ({ page, 
 	await page.locator('label[for="i_thermal_average"]').click();
 	await expect(page.locator("#i_thermal_average")).not.toBeChecked();
 	await expect(page.locator('form[data-setting="thermalAverage"] .form_msg')).toContainText("unknown field");
+});
+
+test("a token made in the settings is asked in the answer, for the length chosen, in minutes", async ({ signed_in, account }) => {
+	await signed_in.goto("/#/settings/devices");
+	await signed_in.locator("#panel_devices summary").click();
+	await signed_in.locator("#i_token_new_name").fill("backup script");
+	await signed_in.locator("#i_token_new_expires").selectOption("129600");   // 90 days
+	await signed_in.locator("#i_token_new_password").fill(account.password);
+	const sent = signed_in.waitForRequest((request) => request.method() === "POST" && request.url().endsWith("/api/v3/token"));
+	await signed_in.locator("#but_token_create").click();
+	const payload = (await sent).postDataJSON();
+	expect(payload.tokenDelivery).toBe("body");
+	expect(payload.expiresInMinutes).toBe(129600);
+	for (const legacy of ["cookie", "expiresInDays"]) expect(payload).not.toHaveProperty(legacy);
+	await expect(signed_in.locator("#token_new_result")).toBeVisible();
+	await expect(signed_in.locator("#i_token_new_value")).toHaveValue(/^[A-Za-z0-9]{256}$/);
+	const { rows } = await sql(account.request, "SELECT TIMESTAMPDIFF(MINUTE, date_creation, date_expire) AS minutes FROM auth_token WHERE no_user_account = ? AND name = 'backup script'", [account.user_id]);
+	expect(rows.map((row) => Number(row.minutes))).toEqual([129600]);
+	expect(await signed_in.context().cookies()).toEqual(expect.arrayContaining([expect.objectContaining({ name: "MONCYCLEAPP_TOKEN" })]));   // the session's own cookie stays
 });

@@ -196,7 +196,7 @@ export const moncycle_store = {
 		device.clear();
 	},
 	// Empties what this browser holds, except the sign-in marker (`auth`: the pages need it to know a session exists; the session
-	// token itself is an HttpOnly cookie, out of reach of the script, or on another origin the token kept by config.js) and the unsent changes. The next sync downloads everything again.
+	// token itself is an HttpOnly cookie, out of reach of the script, or, with the token in the answer, the one kept by config.js) and the unsent changes. The next sync downloads everything again.
 	reset_local : function () {
 		moncycle_store.wipe_data(true);
 		moncycle_store.show_unsent();

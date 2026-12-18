@@ -67,7 +67,7 @@ const test = base.extend({
 	// signed in through the API (a cookie session), the clock starting at NOW (it runs: a frozen clock stops the chart's animation)
 	visual_page: async ({ page, visual_account }, use) => {
 		await page.clock.install({ time: NOW });
-		const answer = await page.request.post("/api/v3/token", { data: { email: visual_account.email, password: visual_account.password, name: "WEB-APP visual", cookie: true } });
+		const answer = await page.request.post("/api/v3/token", { data: { email: visual_account.email, password: visual_account.password, name: "WEB-APP visual", tokenDelivery: "cookie" } });
 		expect(answer.ok()).toBe(true);
 		await page.goto("/#/auth");
 		await expect(page.locator("#i_login_email")).toBeVisible();
