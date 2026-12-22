@@ -16,7 +16,7 @@ import { moncycle_store } from "../../js/model/store.js";
 import * as dates from "../../js/model/dates.js";
 import { t, t_map, t_node, format_number } from "../../js/core/i18n.js";
 import { date_compact, format_temperature } from "../../js/model/format.js";
-import { heat as temperature_heat } from "../../js/model/temperature.js";
+import { heat as temperature_heat, time_shifted } from "../../js/model/temperature.js";
 import { by_id, el, display } from "../../js/core/dom.js";
 import { counter_days, peak_follow_days, type_name } from "../../js/model/cycles.js";
 import { cycle_stats, fill_level, filled_percent, todo_runs } from "../../js/model/cycle_stats.js";
@@ -160,6 +160,14 @@ export function draw_peak_marks() {
 			}
 		});
 	});
+}
+
+// The time of a temperature shows only when it is a shift from the usual one of the last 30 days, today included (model/temperature.js).
+// Every row is looked at: a day written moves the usual time of them all.
+export function draw_time_shifts() {
+	const today = dates.str(dates.now());
+	const recent = Array.from({length: 30}, (_, back) => moncycle_store.days[dates.add_days(today, -back)]?.temperatureTime).filter(Boolean);
+	each(".day .th", (cell) => { cell.hidden = !time_shifted(cell.dataset.time, recent); });
 }
 
 export function cycle_option(c_date_str, c_end_str, view) {
@@ -393,12 +401,12 @@ export function day_timeline2timeline(j) {
 				let temp = parseFloat(j.temperature);
 				// how warm, from 0 (36.5° and under) to 1 (37.5° and over): the colours are in timeline.css, the chart's curve takes the same
 				const heat = String(temperature_heat(temp));
-				// the time it was taken sits inside the pill, smaller, so that it takes little room beside the keywords
+				// the time it was taken sits inside the pill, smaller; it shows only when unusual (draw_time_shifts), the title always tells it
 				const temp_cell = el("span", {class: "t not_mucus not_fc"}, el("span", {class: "tv", text: format_temperature(temp)}));
 				if (j.time_temp_taken) {
 					const [hh, mm] = j.time_temp_taken.substring(0,5).split(':');
 					const time = t("timeline.temperature_time", {hh: String(Number(hh)), mm});
-					temp_cell.append(el("span", {class: "th", text: time}));
+					temp_cell.append(el("span", {class: "th", "data-time": j.time_temp_taken, text: time}));
 					temp_cell.title = t("timeline.temperature_time_label") + time;
 				}
 				temp_cell.style.setProperty("--heat", heat);

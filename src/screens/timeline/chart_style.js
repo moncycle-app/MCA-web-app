@@ -21,7 +21,7 @@
 **    under a reading) with rounded joins;
 **  - the peak day: a soft band and a thin line in --temp-hot from a badge (the app's peak emoji on a disc) above the plot, and its point larger,
 **    ringed in --temp-hot;
-**  - the x axis counts the days of the cycle; a tap (or the pointer) near a day shows its day number, date, temperature, stamp and peak, and a
+**  - the x axis counts the days of the cycle; a tap (or the pointer) near a day shows its day number, date, temperature, baby and peak, and a
 **    second tap on the same day, a tap outside the chart or Escape closes it (tap_plugin, close_tooltips);
 **  - the thermal average label sits in a rounded pill. */
 import { heat } from "../../js/model/temperature.js";
@@ -278,17 +278,12 @@ export function scales(p) {
 }
 
 // ---- the tooltip: the day under a tap or the pointer ----
-const STAMP_KEYS = { R: "timeline.chart_stamp_red", G: "timeline.chart_stamp_green", Y: "timeline.chart_stamp_yellow" };
-// the lines that tell a day's stamp and peak
+// what the point's colour does not tell of a day: the baby of a coloured stamp, the peak
 function day_notes(day) {
-	const notes = [];
-	if (!day) return notes;
-	const stamp = day.stamp || "";
-	const colour = stamp.replace("BB", "");
-	if (STAMP_KEYS[colour]) notes.push(t(STAMP_KEYS[colour]) + (stamp.includes("BB") ? " " + t("timeline.chart_baby") : ""));
-	else if (stamp === "BB") notes.push(t("timeline.chart_stamp_white"));
-	if (day.is_peak) notes.push(t("timeline.chart_peak"));
-	return notes;
+	return [
+		/^[RGY]BB$/.test(day?.stamp) && t("timeline.chart_baby"),
+		day?.is_peak && t("timeline.chart_peak"),
+	].filter(Boolean);
 }
 export function tooltip(p) {
 	const day_of = (item) => (item.chart.days || {})[item.label];

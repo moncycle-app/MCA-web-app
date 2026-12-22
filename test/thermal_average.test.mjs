@@ -432,9 +432,9 @@ test("chart axis and tooltip: the day of the cycle, the date, the temperature in
 	assert.equal(title[0], "Day 2");
 	assert.match(title[1], /2.*MAY|MAY.*2/);
 	assert.equal(tip.callbacks.label(item("2026-05-02")), "97.9 °F");   // 36.6 C in the account's unit
-	assert.deepEqual(tip.callbacks.footer([item("2026-05-01")]), ["🟢 Green stamp"]);
-	assert.deepEqual(tip.callbacks.footer([item("2026-05-02")]), ["🔴 Red stamp with baby 👶"]);
-	assert.deepEqual(tip.callbacks.footer([item("2026-05-03")]), ["⚪ White stamp 👶", "⛰️ Peak day"]);
+	assert.deepEqual(tip.callbacks.footer([item("2026-05-01")]), []);
+	assert.deepEqual(tip.callbacks.footer([item("2026-05-02")]), ["with baby 👶"]);
+	assert.deepEqual(tip.callbacks.footer([item("2026-05-03")]), ["⛰️ Peak day"]);
 	assert.equal(tip.filter({ ...item("2026-05-01"), dataset: { thermal: true } }), false);
 	assert.equal(tip.filter({ ...item("2026-05-01"), parsed: { y: NaN } }), false);
 	assert.equal(tip.filter(item("2026-05-01")), true);

@@ -33,3 +33,11 @@ const HEAT_HOT = 37.5;
 export function heat(celsius) {
 	return Math.min(1, Math.max(0, (celsius - HEAT_COLD) / (HEAT_HOT - HEAT_COLD))) || 0;
 }
+
+// The time a temperature was taken is told only when it is 30 minutes or more from the usual one, the mean of the recent times ("HH:MM[:SS]").
+// With no recent time there is no usual one, so no shift.
+const minutes = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+export function time_shifted(time, recent_times) {
+	const usual = recent_times.reduce((sum, recent) => sum + minutes(recent), 0) / recent_times.length;
+	return Math.abs(minutes(time) - usual) >= 30;
+}

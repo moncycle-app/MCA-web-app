@@ -21,7 +21,7 @@ import { clean_label } from "../../js/model/text.js";
 import { fc_boxes_from_note, fc_note_from_boxes, fc_note_is_storable, fc_note_problems, fc_note_regex } from "../../js/model/fc_notation.js";
 import { type_from_int, unsent_description } from "../../js/model/descriptions.js";
 import { day_timeline2recap } from "./recap_view.js";
-import { day_timeline2timeline, hide_method_parts, method_at, show_form_parts, draw_peak_marks, refresh_cycle_heading } from "./cycle_view.js";
+import { day_timeline2timeline, hide_method_parts, method_at, show_form_parts, draw_peak_marks, draw_time_shifts, refresh_cycle_heading } from "./cycle_view.js";
 import { cycle_delete_question, has_previous_cycle } from "./cycle_actions.js";
 import { graph_preparation_data } from "./chart_view.js";
 import { rebuild, show_conflicts, track_day, view_day } from "./timeline.js";
@@ -71,6 +71,7 @@ export function refresh_day(date) {
 	track_day(date, data);
 	hide_method_parts();
 	draw_peak_marks();
+	draw_time_shifts();
 	graph_preparation_data({[date]: data});
 	// the heading counts the days left to fill in
 	refresh_cycle_heading(data.cycle || shown.cycle);

@@ -24,7 +24,7 @@ import { description_from_api } from "../../js/model/descriptions.js";
 import { bind_desc_add_forms, bulk_show_hide, bulk_submit_menu, close_menu, fc_note2form, go_blank_or_empty, open_menu, refresh_day, submit_menu, delete_day } from "./day_form.js";
 import { cycle2graph, graph_preparation_data, graph_update } from "./chart_view.js";
 import { cycle2recap, day_timeline2recap } from "./recap_view.js";
-import { close_cycle_options, cycle2timeline, day_timeline2timeline, new_cycle_form, hide_method_parts, draw_peak_marks, method_at } from "./cycle_view.js";
+import { close_cycle_options, cycle2timeline, day_timeline2timeline, new_cycle_form, hide_method_parts, draw_peak_marks, draw_time_shifts, method_at } from "./cycle_view.js";
 import { cycle_failed, note_editing, refresh_cycle_notes, setup_cycle_actions, show_cycle_has_content } from "./cycle_actions.js";
 import { state, reset_state } from "./state.js";
 
@@ -345,11 +345,11 @@ export function load_cycle() {
 		by_id("recap").prepend(cycle2recap(cycle_start, day_count, end_date));
 	}
 	let dates_data_holder = {};
-	for (let pas = 0; pas < day_count; pas++) {
+	for (let offset = 0; offset < day_count; offset++) {
 		let date_obs = new Date(date_cycle);
-		date_obs.setDate(date_obs.getDate()+pas);
+		date_obs.setDate(date_obs.getDate()+offset);
 		let date_obs_str = dates.str(date_obs);
-		let data = view_day(date_obs_str, cycle_start, pas+1);
+		let data = view_day(date_obs_str, cycle_start, offset+1);
 		dates_data_holder[date_obs_str] = data;
 		state.day_timeline[date_obs_str] = data;
 		const timeline_days = document.querySelector(`#c-${cycle_start} .cycle_days`);
@@ -360,6 +360,7 @@ export function load_cycle() {
 	}
 	hide_method_parts();
 	draw_peak_marks();
+	draw_time_shifts();
 	graph_preparation_data(dates_data_holder);
 	// the curve of a cycle that records temperature (its own type)
 	if (method_at(cycle_start).temperature) cycle2graph(cycle_start);

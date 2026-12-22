@@ -7,6 +7,13 @@ import { description_from_api, resolve, exists, of_day, to_day_fields } from "/j
 import { day_from_api, day_to_api, blank_day, is_blank, day_from_body, stamp_from_api } from "/js/model/day.js";
 import * as cycles from "/js/model/cycles.js";
 import * as stats from "/js/model/cycle_stats.js";
+import { time_shifted } from "/js/model/temperature.js";
+
+test("a temperature time is a shift from 30 minutes off the mean of the recent ones", () => {
+	const recent = ["06:20:00", "06:40:00"];   // usual: 06:30
+	assert.deepEqual(["06:01", "06:00", "06:59", "07:00:00"].map((time) => time_shifted(time, recent)), [false, true, false, true]);
+	assert.equal(time_shifted("06:30", []), false);
+});
 
 test("dates", () => {
 	assert.equal(dates.str(dates.parse("2026-03-09")), "2026-03-09");
