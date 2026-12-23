@@ -1,6 +1,6 @@
 {
 	"app": "moncycle.app webapp",
-	"version": "16dev",
+	"version": "16",
 	"build": "dev",
 	"commit": "dev",
 	"api": {"min": 16, "max": 16}
