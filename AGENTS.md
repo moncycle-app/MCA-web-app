@@ -48,7 +48,7 @@ not move:
   - `data_day_YYYY-MM-DD`, `data_account`, `data_account_etag`, `data_descriptions`, `data_cycles`
   - the queues: `data_pending`, `data_pending_descriptions`, `data_pending_cycles`
   - the conflicts: `data_conflicts`, `data_cycle_conflicts`
-  - `data_revisions`, `data_stale`, `data_last_sync`, `data_version`
+  - `data_revisions`, `data_stale`, `data_last_sync`, `data_version`, `data_full_pull`
   - outside the copy: `auth`, the token, `actu_hidden` (the news dismissed), `important_info_dismissed`
 - **Bump `moncycle_store.schema` when what is stored changes shape.**
   - A copy of another schema is dropped, its queues and conflicts with it. In production a bump loses the unsent changes of the
@@ -64,6 +64,9 @@ not move:
   - The change goes to the conflicts, and the copy keeps the person's version.
   - The one automatic case: both sides hold the same thing once stored (`same_day`, `same_cycle`). The server's is then taken.
   - `keep_mine` sends again over the server's revision; another 412 is a conflict again, never an automatic retry.
+- **A `304` of `timeline_sync` repairs nothing:** it says the server did not change, not that the copy matches it. Whatever drops or
+  undoes a local change calls `need_full_pull()` (`data_full_pull`: the next pull omits `since`); `last_sync` is not nulled for that,
+  a copy without a cursor is wiped at boot.
 - **Cycles are objects of their own.**
   - The `cycles` of `timeline_sync` replace the copy's, except what this device changed and has not sent, or has to check.
   - Cycle changes are sent before days.

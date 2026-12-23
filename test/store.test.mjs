@@ -104,6 +104,33 @@ test("409 stale_write: the late write is dropped and the server's day comes back
 	assert.equal(store.error.code, "stale_write");
 	assert.equal(store.days[DAY].comment, "newer elsewhere");
 	assert.deepEqual(store.stale, []);
+	assert.ok(localStorage.getItem("data_full_pull"), "the next pull is a full one");
+});
+
+test("a 304 keeps the copy and the cursor and raises no error", async () => {
+	server.handler = (request) => (/\/(account|timeline_sync)\b/.test(request.url) ? { status: 304 } : answer_for(request));
+	store.set_day({ ...blank_day(DAY), comment: "kept", revision: 1 });
+	store.last_sync = "2026-03-10T00:00:00Z";
+	store.error = { kind: "network" };
+	store.last_pull = 0;
+	assert.deepEqual(await store.sync(), { days: [], descriptions: false, account: false, cycles: false });
+	assert.match(server.requests.at(-1).url, /timeline_sync\?since=/);
+	assert.equal(store.last_sync, "2026-03-10T00:00:00Z");
+	assert.equal(store.days[DAY].comment, "kept");
+	assert.equal(store.error, null);
+	assert.ok(store.last_pull > 0);
+	assert.ok(!events.some(([name]) => name === "changed"));
+});
+
+test("a change refused while a full pull is on its way asks for another one", async () => {
+	store.last_sync = "2026-03-10T00:00:00Z";
+	store.need_full_pull();
+	server.handler = () => {
+		if (server.requests.length === 1) store.need_full_pull();
+		return { status: 200, json: { data: { syncTimestamp: "2026-03-11T00:00:00Z", days: [] } } };
+	};
+	for (let i = 0; i < 3; i++) await store.pull();
+	assert.deepEqual(server.requests.map((request) => request.url.includes("since=")), [false, false, true]);
 });
 
 test("401 unauthorized ends the session: storage emptied, back to /auth", async () => {

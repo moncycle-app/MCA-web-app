@@ -260,6 +260,7 @@ test("412 on a cycle: keep the server's drops the change; equal versions ask not
 	store.keep_server_cycles([1]);
 	assert.equal(store.conflict_count(), 0);
 	assert.equal(store.cycle_by_id(1).comment, "theirs");
+	assert.ok(localStorage.getItem("data_full_pull"), "the version kept may be old: the next pull is a full one");
 
 	held[1] = { ...held[1], comment: "same", revision: 4 };
 	store.queue_cycle_update(1, { comment: " same\r\n" }, null);
@@ -278,6 +279,32 @@ test("409 cycle_exists: a cycle made here on a date the server has one already g
 	assert.equal(store.cycle_by_id(made.id), null);
 	assert.equal(store.cycle_starting("2026-03-15").id, 5, "the cycles are read again");
 	assert.equal(store.pending_cycles.length, 0);
+});
+
+test("a refused cycle deletion whose reload fails is repaired by the next sync, after a page reload too", async () => {
+	held[1] = cycle(1, "2026-03-01");
+	held[2] = cycle(2, "2026-03-10", { comment: "T" });
+	store.set_cycles([{ ...held[2] }, { ...held[1] }]);
+	store.last_sync = "2026-03-20T10:00:00Z";
+	store.write("data_last_sync", store.last_sync);
+	let up = false;
+	server.handler = (request) => {
+		if (request.method === "DELETE") return { status: 409, json: { error: { code: "stale_write", message: "" } } };
+		if (request.url.endsWith("/cycle") || (!up && request.url.includes("/timeline_sync"))) return { status: 0 };
+		// nothing was written: only a pull without since tells what the server holds
+		if (request.url.includes("/timeline_sync?since=")) return { status: 304 };
+		return cycle_server(request);
+	};
+	store.queue_cycle_delete(2, null);
+	await settle();
+	assert.equal(store.cycle_by_id(2), null);
+	store.init();
+	up = true;
+	await store.sync();
+	assert.equal(store.cycle_by_id(2).comment, "T");
+	assert.equal(store.days["2026-03-10"].cycleFirstDay, true);
+	await store.sync();
+	assert.match(server.requests.at(-1).url, /\?since=/, "repaired once: the cursor is used again");
 });
 
 test("409 cycle_finished: the type of a finished cycle does not change, the change is dropped", async () => {

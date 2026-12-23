@@ -35,7 +35,7 @@ export const moncycle_store = {
 	demo_user_ids : [2, 3],
 	demo_emails : {FR : "demo.fr@moncycle.app", EN : "demo.en@moncycle.app"},
 	is_demo : function (user_id) { return moncycle_store.demo_user_ids.includes(parseInt(user_id)); },
-	keys : {version : "data_version", last_sync : "data_last_sync", account : "data_account", account_etag : "data_account_etag", descriptions : "data_descriptions", pending : "data_pending", pending_descriptions : "data_pending_descriptions", stale : "data_stale", conflicts : "data_conflicts", revisions : "data_revisions", cycles : "data_cycles", pending_cycles : "data_pending_cycles", cycle_conflicts : "data_cycle_conflicts", day : "data_day_"},
+	keys : {version : "data_version", last_sync : "data_last_sync", account : "data_account", account_etag : "data_account_etag", descriptions : "data_descriptions", pending : "data_pending", pending_descriptions : "data_pending_descriptions", stale : "data_stale", conflicts : "data_conflicts", revisions : "data_revisions", cycles : "data_cycles", pending_cycles : "data_pending_cycles", cycle_conflicts : "data_cycle_conflicts", full_pull : "data_full_pull", day : "data_day_"},
 	// what the versions before this one kept in localStorage, and nobody reads any more
 	legacy_keys : ["description", "constante", "day_timeline", "timeline_asc", "actu_lu", "actu_hidden_until"],
 
@@ -81,7 +81,7 @@ export const moncycle_store = {
 	// the sync is not run again for a page that comes back into view within this delay (ms)
 	wake_min_interval : 20000,
 	// a page that stays in view syncs by itself every poll_interval_focused (ms) with the focus, else poll_interval, spread by +-poll_jitter (a fraction) so
-	// that many clients do not call the server together; the pull is cheap (`timeline_sync?since=`, 304 on the account)
+	// that many clients do not call the server together; a sync with nothing new is cheap (304 on the account and on `timeline_sync?since=`)
 	poll_interval : 60000,           // the page is in view but another window has the focus
 	poll_interval_focused : 15000,   // the window has the focus: the user is looking at it
 	poll_jitter : 0.2,
@@ -870,7 +870,8 @@ export const moncycle_store = {
 				return;
 			}
 			let patch = cycle_patch(conflict.local, conflict.server);
-			if (!Object.keys(patch).length) moncycle_store.take_server_cycle(conflict.server);
+			// (conflict.server may be old: a sync does not update it, unlike a day's)
+			if (!Object.keys(patch).length) { moncycle_store.take_server_cycle(conflict.server); moncycle_store.need_full_pull(); }
 			else moncycle_store.put_cycle_change({id : conflict.id, op : "update", base : conflict.server.revision, fields : patch, lastWriteClientUtc : conflict.local.lastWriteClientUtc || null});
 		});
 		if (!done.length) return 0;
@@ -888,6 +889,7 @@ export const moncycle_store = {
 			delete moncycle_store.cycle_conflicts[id];
 			moncycle_store.write(moncycle_store.keys.cycle_conflicts, moncycle_store.cycle_conflicts);
 			moncycle_store.take_server_cycle(conflict.server);
+			moncycle_store.need_full_pull();
 			done.push(conflict.id);
 		});
 		if (!done.length) return 0;
@@ -901,6 +903,7 @@ export const moncycle_store = {
 		let error = moncycle_store.error_of(rejection);
 		let latest = moncycle_store.cycle_change(entry.id);
 		if (latest === entry) moncycle_store.drop_cycle_change(entry.id);
+		moncycle_store.need_full_pull();
 		let shown = moncycle_store.cycle_by_id(entry.id);
 		// a cycle made here that the server refused to make is no more
 		if (entry.op == "create" && shown) moncycle_store.set_cycles(moncycle_store.cycles.filter(function (other) { return other !== shown; }));
@@ -1316,6 +1319,8 @@ export const moncycle_store = {
 		if (!days.length) return 0;
 		moncycle_store.write(moncycle_store.keys.conflicts, moncycle_store.conflicts);
 		moncycle_store.take_server_days(days);
+		// the change dropped may have made or unmade a cycle here
+		moncycle_store.need_full_pull();
 		moncycle_store.emit_conflicts(days.map(function (day) { return day.date; }));
 		return days.length;
 	},
@@ -1343,6 +1348,7 @@ export const moncycle_store = {
 	description_rejected : async function (entry, error) {
 		moncycle_store.unqueue_description(entry);
 		if (error.code == "duplicate_name") {
+			moncycle_store.need_full_pull();
 			await moncycle_store.reload_descriptions().catch(function () { });
 			moncycle_store.emit("changed", {days : [], descriptions : true, account : false, source : "server"});
 			moncycle_store.emit_status();
@@ -1363,6 +1369,7 @@ export const moncycle_store = {
 	// 409 cycle_has_content: the write would have deleted the cycle that starts on the day, which has a comment (details.cycle):
 	// the cycle is back in the copy, and the page says why (the user deletes the cycle first); it is no failure of the sync.
 	rejected : function (date, entry, error) {
+		moncycle_store.need_full_pull();   // (the day is downloaded again, the cycle it made or unmade here is not)
 		if (moncycle_store.pending[date] === entry) {
 			delete moncycle_store.pending[date];
 			moncycle_store.write(moncycle_store.keys.pending, moncycle_store.pending);
@@ -1580,18 +1587,31 @@ export const moncycle_store = {
 			throw failure;
 		});
 	},
-	// The timeline since the cursor kept (none: from the start), in one answer.
+	// A change dropped here changes nothing on the server, so a pull `since` the cursor may answer 304: the next one is asked without it.
+	// A count, kept until such an answer is merged, so that one asked while a pull is on its way is not lost with it.
+	need_full_pull : function () {
+		moncycle_store.write(moncycle_store.keys.full_pull, (moncycle_store.read(moncycle_store.keys.full_pull) || 0) + 1);
+	},
+	// The timeline since the cursor kept (none: from the start), in one answer. 304: nothing was written on the server since then.
 	pull : async function () {
 		moncycle_store.touched = {};
 		moncycle_store.created = [];
 		moncycle_store.cycles_touched = {};
-		// the first sync has no cursor: the server then reads from the start
-		let query = moncycle_store.last_sync ? "?since=" + encodeURIComponent(moncycle_store.last_sync) : "";
-		let ret = await moncycle_store.request("GET", moncycle_config.api_url("/timeline_sync") + query);
-		let changes = moncycle_store.merge(ret.data);
+		// without a cursor (the first sync) the server reads from the start
+		const full = moncycle_store.read(moncycle_store.keys.full_pull);
+		let query = moncycle_store.last_sync && !full ? "?since=" + encodeURIComponent(moncycle_store.last_sync) : "";
+		let answer = await moncycle_store.request_answer("GET", moncycle_config.api_url("/timeline_sync") + query);
+		if (answer.status == 304) {
+			moncycle_store.error = null;
+			moncycle_store.last_pull = Date.now();
+			return {days : [], descriptions : false, account : false, cycles : false};
+		}
+		let data = answer.json.data;
+		let changes = moncycle_store.merge(data);
+		if (full && moncycle_store.read(moncycle_store.keys.full_pull) === full) moncycle_store.erase(moncycle_store.keys.full_pull);
 		moncycle_store.error = null;
 		moncycle_store.last_pull = Date.now();
-		moncycle_store.last_sync = ret.data.syncTimestamp;
+		moncycle_store.last_sync = data.syncTimestamp;
 		if (!moncycle_store.storage_failed) moncycle_store.write(moncycle_store.keys.last_sync, moncycle_store.last_sync);
 		if (changes.days.length || changes.descriptions || changes.account || changes.cycles) moncycle_store.emit("changed", Object.assign(changes, {source : "sync"}));
 		return changes;
