@@ -39,15 +39,16 @@ test("the date order is saved alone and the day rows follow it, then it is reset
 	await expect(reset).toBeEnabled();
 	await expect(reset).toBeVisible();
 	await page.goto("/");
+	await expect(page.locator("#timeline .d").first()).toHaveText(/^(Today|Auj\.)$/);
 	// "T NOV 3": the initial, the month on 3 letters, the day (and ", 25" when the year is not this one)
-	await expect(page.locator("#timeline .d").first()).toHaveText(/^\S [^\d\s]{3} \d{1,2}(, \d\d)?$/);
+	await expect(page.locator("#timeline .d").nth(1)).toHaveText(/^\S [^\d\s]{3} \d{1,2}(, \d\d)?$/);
 	await page.goto("/#/settings/display");
 	saved = posted(page);
 	await reset.click();
 	expect((await saved).request().postDataJSON()).toEqual({ dateOrder: null });
 	await expect(page.locator("#i_date_order")).toHaveValue("DAY_FIRST");
 	await page.goto("/");
-	await expect(page.locator("#timeline .d").first()).toHaveText(/^\S \d{1,2} [^\d\s]{3}( \d\d)?$/);
+	await expect(page.locator("#timeline .d").nth(1)).toHaveText(/^\S \d{1,2} [^\d\s]{3}( \d\d)?$/);
 	const stored = await (await account.request.get(`${API}/api/v3/account`, { headers: account.auth })).json();
 	expect(stored.data.settings.dateOrder.isSet).toBe(false);
 });

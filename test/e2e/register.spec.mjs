@@ -27,6 +27,18 @@ async function catch_registration(page) {
 	return seen;
 }
 
+for (const ticked of [false, true]) {
+	test(`the export by email is ${ticked ? "asked for when ticked" : "left out by default"}`, async ({ page }) => {
+		const seen = await catch_registration(page);
+		await fill_form(page);
+		await expect(page.locator("#i_auto_mail_export")).not.toBeChecked();
+		if (ticked) await page.locator('label[for="i_auto_mail_export"]').click();
+		await page.locator("#but_register").click();
+		await expect(page.locator("#register_ok")).toBeVisible();
+		expect(seen.body.autoMailExport).toBe(ticked ? true : undefined);
+	});
+}
+
 test.describe("browser in German", () => {
 	test.use({ locale: "de-DE" });
 	test("English is the default: the select is the first field, offers EN and FR, and a change switches the screen", async ({ page }) => {

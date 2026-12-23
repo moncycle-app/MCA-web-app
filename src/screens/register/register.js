@@ -115,6 +115,8 @@ export const screen = {
 				temperatureTracking: field(form, "temperature_tracking") === "1",
 				discoveredComment: field(form, "discovered_comment"),
 				termsAccepted: checked(form, "terms_accepted"),
+				// left out when not ticked (JSON drops undefined): the account then keeps "never chose"
+				autoMailExport: checked(form, "auto_mail_export") || undefined,
 			};
 			try {
 				const ret = await api("POST", "/register", payload);

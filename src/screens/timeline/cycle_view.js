@@ -357,7 +357,7 @@ export function day_timeline2timeline(j) {
 	// the stamp of the day colours its whole row (timeline.css, .stamp_*): its square, its tint, its day number
 	const tint = (name) => day_timeline.classList.add("stamp_" + name);
 	let d_bold = o_date.getDay()==0 ? "bold" : "";
-	day_timeline.append(el("span", {class: `d ${d_bold}`.trim(), text: date_compact(o_date)}));
+	day_timeline.append(el("span", {class: `d ${d_bold}`.trim(), text: dates.str(o_date) == dates.str(dates.now()) ? t("timeline.today") : date_compact(o_date)}));
 	let pos = el("span", {class: "j", text: String(j.pos)});
 	day_timeline.append(pos);
 	day_timeline.addEventListener("click", open_menu);
